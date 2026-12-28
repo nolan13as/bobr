@@ -118,8 +118,15 @@ public class GameBootstrap : MonoBehaviour
             foreach (var pu in data.powerups)
                 CreatePowerup(pu.x, pu.y, pu.form);
 
-        // Финиш
-        CreateFinish(data.finish.x, data.finish.y);
+        // Финиш — ОПЦИОНАЛЬНО. Строим столб только если уровень его задаёт
+        // (hasFinish). На арене с боссом (ур.10) финиша нет — победа по смерти босса.
+        if (data.hasFinish)
+            CreateFinish(data.finish.x, data.finish.y);
+
+        // Боссы (обычно один — Барон Выдра на ур.10).
+        if (data.bosses != null)
+            foreach (var bd in data.bosses)
+                CreateBoss(bd.x, bd.y, bd.hp, bd.patrolMin, bd.patrolMax);
 
         // Игрок (стартовая позиция из данных)
         player = CreatePlayer(data.playerX, data.playerY);
@@ -203,6 +210,23 @@ public class GameBootstrap : MonoBehaviour
         e.patrolMax = patrolMax;
     }
 
+    // Босс «Барон Выдра»: крупный (~2x2) объект с триггер-коллайдером
+    // (как враг — чтобы стомп/рывок/снаряды работали через OnTriggerEnter2D
+    // и не ломали проверку земли у игрока). Патруль и атака — в Boss.cs.
+    void CreateBoss(float x, float y, int hp, float patrolMin, float patrolMax)
+    {
+        var frames = GameArt.BossBaron();
+        var go = MakeSquare("Boss", x, y, 2f, 2f, GameArt.First(frames));
+        var c = go.AddComponent<BoxCollider2D>();
+        c.isTrigger = true;
+        go.AddComponent<SpriteAnimator>();
+        var b = go.AddComponent<Boss>();
+        b.maxHp = hp > 0 ? hp : 5;
+        b.hp = b.maxHp;
+        b.patrolMin = patrolMin;
+        b.patrolMax = patrolMax;
+    }
+
     int CreateCoin(float x, float y)
     {
         var frames = GameArt.CoinSpin();
@@ -237,6 +261,10 @@ public class GameBootstrap : MonoBehaviour
                 return GameArt.PowerupSubmarine();
             case BeaverForm.Jumper:
                 return GameArt.PowerupJumper();
+            case BeaverForm.Firefly:
+                return GameArt.PowerupFirefly();
+            case BeaverForm.Tank:
+                return GameArt.PowerupTank();
             default:
                 // Для ещё не нарисованных форм — узнаваемый значок тарана как плейсхолдер.
                 return GameArt.PowerupTaran();

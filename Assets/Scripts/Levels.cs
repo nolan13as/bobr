@@ -10,8 +10,8 @@ using UnityEngine;
 // враги/монеты — строго над опорой (земля/платформа), не над ямами.
 public static class Levels
 {
-    // 7 уровней: 1–3 Лес, 4–5 Река, 6–7 Болото.
-    public static int Count { get { return 7; } }
+    // 10 уровней: 1–3 Лес, 4–5 Река, 6–7 Болото, 8–9 Пещеры, 10 Крепость (босс).
+    public static int Count { get { return 10; } }
 
     // Вернуть данные уровня по индексу (1-based). Вне диапазона — последний.
     public static LevelData Get(int index)
@@ -25,9 +25,12 @@ public static class Levels
             case 5: return Level5();
             case 6: return Level6();
             case 7: return Level7();
+            case 8: return Level8();
+            case 9: return Level9();
+            case 10: return Level10();
             default:
                 if (index < 1) return Level1();
-                return Level7();
+                return Level10();
         }
     }
 
@@ -102,7 +105,7 @@ public static class Levels
             new PowerupData(1.5f, -2f, BeaverForm.Taran),
         };
 
-        d.finish = new FinishData(40f, -1.5f);
+        d.SetFinish(40f, -1.5f);
         return d;
     }
 
@@ -181,7 +184,7 @@ public static class Levels
             new PowerupData(0.5f, -2f, BeaverForm.Taran),
         };
 
-        d.finish = new FinishData(41f, -1.5f);
+        d.SetFinish(41f, -1.5f);
         return d;
     }
 
@@ -267,7 +270,7 @@ public static class Levels
             new PowerupData(-6f, -2f, BeaverForm.Taran),
         };
 
-        d.finish = new FinishData(44f, -1.5f);
+        d.SetFinish(44f, -1.5f);
         return d;
     }
 
@@ -343,7 +346,7 @@ public static class Levels
             new PowerupData(1f, -2f, BeaverForm.Submarine),
         };
 
-        d.finish = new FinishData(42f, -1.5f);
+        d.SetFinish(42f, -1.5f);
         return d;
     }
 
@@ -413,7 +416,7 @@ public static class Levels
             new PowerupData(-2f, -2f, BeaverForm.Submarine),
         };
 
-        d.finish = new FinishData(32f, -1.5f);
+        d.SetFinish(32f, -1.5f);
         return d;
     }
 
@@ -481,7 +484,7 @@ public static class Levels
             new PowerupData(-6f, -2f, BeaverForm.Jumper),
         };
 
-        d.finish = new FinishData(35f, -1.5f);
+        d.SetFinish(35f, -1.5f);
         return d;
     }
 
@@ -555,7 +558,232 @@ public static class Levels
             new PowerupData(-6f, -2f, BeaverForm.Jumper),
         };
 
-        d.finish = new FinishData(41f, -1.5f);
+        d.SetFinish(41f, -1.5f);
+        return d;
+    }
+
+    // ================== УРОВЕНЬ 8 (Пещеры, вводный) ==================
+    // Идея: знакомство с формой «Светляк». Тёмное небо (атмосфера пещеры),
+    // пикап Светляк в начале. Враги расставлены так, что их удобно бить
+    // светошаром на расстоянии (часть — на уступах через провалы, часть — в
+    // узких проходах). Платформинг умеренный, все прыжки в пределах бобра.
+    // «Свет» — только косметический ореол у игрока (в PlayerController), здесь
+    // реальной темноты/шейдеров нет: небо просто тёмное через sky.
+    static LevelData Level8()
+    {
+        var d = new LevelData();
+        d.biome = "Пещеры";
+        d.hasSky = true;
+        d.sky = new Color(0.06f, 0.05f, 0.10f); // почти чёрное небо подземелья
+        d.playerX = -6f;
+        d.playerY = 0f;
+
+        // Земля: старт — провалы умеренной ширины (<=4) — финишный зал.
+        d.grounds = new[]
+        {
+            new GroundData(-4f, -3f, 8f),    // старт:   -8 .. 0
+            new GroundData(6f, -3f, 6f),     // зал 1:    3 .. 9   (провал 0..3, ширина 3)
+            new GroundData(16f, -3f, 6f),    // зал 2:   13 .. 19  (провал 9..13, ширина 4)
+            new GroundData(28f, -3f, 14f),   // финиш:   21 .. 35  (провал 19..21, ширина 2)
+        };
+
+        // Платформы-уступы (сталактитовые полки): подъёмы и позиции для врагов,
+        // которых сподручно снимать светошаром.
+        d.platforms = new[]
+        {
+            new PlatformData(-4f, -0.8f, 2.5f),  // старт ступенька
+            new PlatformData(6f, 0.4f, 2.5f),    // полка над залом 1
+            new PlatformData(11f, -0.6f, 2f),    // мостик у провала 9..13
+            new PlatformData(16f, 0.8f, 2.5f),   // высокая полка над залом 2
+            new PlatformData(24f, 0.2f, 2.5f),   // уступ перед финишным залом
+            new PlatformData(31f, 1f, 2.5f),     // верхняя полка (монеты/риск)
+        };
+
+        // Враги: часть на земле, часть на уступах за провалами — удобно метать.
+        d.enemies = new[]
+        {
+            new EnemyData(-4f, -2.2f, -7f, -1f),     // старт
+            new EnemyData(6f, 1.1f, 5f, 7f),         // на полке x=6 (бить снизу светошаром)
+            new EnemyData(16f, 1.5f, 15f, 17f),      // на высокой полке x=16
+            new EnemyData(28f, -2.2f, 22f, 34f),     // финишный зал, патруль
+            new EnemyData(31f, 1.7f, 30f, 32f),      // на верхней полке
+        };
+
+        // Монеты: по пути и на уступах (награда за точность).
+        d.coins = new[]
+        {
+            new CoinData(-4f, 0.1f),
+            new CoinData(1.5f, 0.4f),  // над провалом 0..3
+            new CoinData(6f, 1.2f),    // над полкой зала 1
+            new CoinData(11f, 0.2f),   // над мостиком
+            new CoinData(16f, 1.8f),   // над высокой полкой
+            new CoinData(24f, 1f),     // уступ
+            new CoinData(31f, 2f),     // верхняя полка (риск)
+            new CoinData(33f, -2f),    // финишный зал
+        };
+
+        d.hazards = new HazardData[0];
+
+        // Пикап «Светляк» — на старте, до первого провала (нельзя пропустить).
+        d.powerups = new[]
+        {
+            new PowerupData(-6f, -2f, BeaverForm.Firefly),
+        };
+
+        d.SetFinish(34f, -1.5f);
+        return d;
+    }
+
+    // ================== УРОВЕНЬ 9 (Пещеры, сложнее) ==================
+    // Идея: больше врагов и опасностей, комбинация прыжков и метания светошаров.
+    // Шипы (острые камни) на земле, враги на уступах за провалами. Светляк (20с)
+    // выдаётся на старте и повторно ближе к концу (на случай истечения таймера),
+    // чтобы метание было доступно весь уровень.
+    static LevelData Level9()
+    {
+        var d = new LevelData();
+        d.biome = "Пещеры";
+        d.hasSky = true;
+        d.sky = new Color(0.04f, 0.04f, 0.08f); // ещё темнее, глубже в пещерах
+        d.playerX = -6f;
+        d.playerY = 0f;
+
+        // Земля: чередование опор и провалов (<=4), ступенчатый подъём к финишу.
+        d.grounds = new[]
+        {
+            new GroundData(-5f, -3f, 6f),    // старт:   -8 .. -2
+            new GroundData(2f, -3f, 4f),     // опора 1:  0 .. 4   (провал -2..0, ширина 2)
+            new GroundData(10f, -3f, 4f),    // опора 2:  8 .. 12  (провал 4..8, ширина 4)
+            new GroundData(18f, -3f, 4f),    // опора 3: 16 .. 20  (провал 12..16, ширина 4)
+            new GroundData(30f, -3f, 14f),   // финиш:   23 .. 37  (провал 20..23, ширина 3)
+        };
+
+        d.platforms = new[]
+        {
+            new PlatformData(-6f, -0.8f, 2.5f),  // старт ступенька
+            new PlatformData(6f, 0.2f, 2f),      // мостик над провалом 4..8
+            new PlatformData(14f, 0.2f, 2f),     // мостик над провалом 12..16
+            new PlatformData(10f, 1.2f, 2f),     // высокая полка над опорой 2 (враг)
+            new PlatformData(26f, 0.4f, 2.5f),   // уступ над провалом 20..23
+            new PlatformData(33f, 1.4f, 2.5f),   // верхняя полка (монеты)
+        };
+
+        // Шипы (острые камни) на твёрдой земле; путь остаётся (перепрыгнуть/обойти).
+        d.hazards = new[]
+        {
+            new HazardData(2f, -2.1f, 1.5f),  // опора 1 (0..4): узкая полоса ~1.25..2.75
+            new HazardData(30f, -2.1f, 2f),   // финишный зал: полоса ~29..31 (перепрыгивается)
+        };
+
+        // Враги: земля + уступы; дальние удобно снимать светошаром перед прыжком.
+        d.enemies = new[]
+        {
+            new EnemyData(-5f, -2.2f, -7.5f, -2.5f), // старт
+            new EnemyData(10f, 1.5f, 9f, 11f),       // высокая полка x=10
+            new EnemyData(18f, -2.2f, 16.3f, 19.7f), // опора 3 (16..20)
+            new EnemyData(30f, -2.2f, 24f, 33f),     // финишный зал, патруль
+            new EnemyData(33f, 2.1f, 32f, 34f),      // верхняя полка x=33
+        };
+
+        d.coins = new[]
+        {
+            new CoinData(-6f, 0.1f),
+            new CoinData(-1f, 0.3f),   // над провалом -2..0
+            new CoinData(6f, 0.8f),    // над мостиком 4..8
+            new CoinData(10f, 2f),     // на высокой полке
+            new CoinData(14f, 0.8f),   // над мостиком 12..16
+            new CoinData(26f, 1f),     // уступ над провалом 20..23
+            new CoinData(33f, 2.2f),   // верхняя полка (риск)
+            new CoinData(35f, -2f),    // финишный зал
+        };
+
+        // Пикап «Светляк»: на старте и повторно у финишного зала (освежить таймер).
+        d.powerups = new[]
+        {
+            new PowerupData(-6f, -2f, BeaverForm.Firefly),
+            new PowerupData(24f, -2f, BeaverForm.Firefly),
+        };
+
+        d.SetFinish(36f, -1.5f);
+        return d;
+    }
+
+    // ================== УРОВЕНЬ 10 (Крепость, БОСС) ==================
+    // Идея: короткий подход по коридору крепости → закрытая арена с боссом
+    // «Барон Выдра». Пикап «Танк» выдаётся ПЕРЕД ареной (броня + ядро), рядом
+    // оставлен и «Светляк» на арене — есть чем бить. Финиша НЕТ (hasFinish=false):
+    // победа засчитывается по смерти босса (на ур.10 → экран Victory).
+    //
+    // Арена закрытая: сплошная земля + высокие стены по краям (чтобы не выпасть
+    // и чтобы бой шёл на ограниченной площадке). Босс патрулирует между стенами,
+    // кидает вражеские снаряды. Урон боссу: стомп/рывок/светошар/ядро — по 1,
+    // HP=5, то есть реально победить за несколько точных попаданий.
+    static LevelData Level10()
+    {
+        var d = new LevelData();
+        d.biome = "Крепость";
+        d.hasSky = true;
+        d.sky = new Color(0.10f, 0.07f, 0.12f); // мрачный зал крепости Барона
+        d.playerX = -10f;
+        d.playerY = 0f;
+
+        // Земля: коридор-подход (−14..−2) + сплошной пол арены (−2..22).
+        d.grounds = new[]
+        {
+            new GroundData(-8f, -3f, 12f),   // коридор подхода: -14 .. -2
+            new GroundData(10f, -3f, 24f),   // пол арены:        -2 .. 22
+        };
+
+        // Платформы: ступенька на старте + боковые полки на арене (чтобы можно
+        // было прыгать боссу на голову и уворачиваться от снарядов) + высокие
+        // СТЕНЫ по краям арены (закрывают площадку).
+        d.platforms = new[]
+        {
+            new PlatformData(-12f, -0.8f, 2.5f), // старт ступенька
+            new PlatformData(-6f, -0.6f, 2f),    // уступ в коридоре
+            new PlatformData(2f, 0.4f, 2.5f),    // левая полка арены (прыжок на босса)
+            new PlatformData(18f, 0.4f, 2.5f),   // правая полка арены
+            new PlatformData(10f, 1.2f, 3f),     // центральная высокая полка
+            // Стены арены: «колонны» из уложенных друг на друга блоков платформ
+            // (каждый блок высотой 0.5) — выше головы бобра, закрывают площадку
+            // справа (слева — подход из коридора). Строим стопкой по Y.
+            new PlatformData(22.5f, -2.25f, 1f), // правая стена, ряд 1
+            new PlatformData(22.5f, -1.75f, 1f), // ряд 2
+            new PlatformData(22.5f, -1.25f, 1f), // ряд 3
+            new PlatformData(22.5f, -0.75f, 1f), // ряд 4
+            new PlatformData(22.5f, -0.25f, 1f), // ряд 5
+            new PlatformData(22.5f, 0.25f, 1f),  // ряд 6
+            new PlatformData(22.5f, 0.75f, 1f),  // ряд 7 (верх стены ~ y=1)
+        };
+
+        // Монеты: немного по коридору и на полках арены (мотивация двигаться).
+        d.coins = new[]
+        {
+            new CoinData(-12f, 0.1f),
+            new CoinData(-6f, 0.1f),
+            new CoinData(2f, 1.2f),
+            new CoinData(18f, 1.2f),
+            new CoinData(10f, 2f),
+        };
+
+        d.hazards = new HazardData[0];
+        d.enemies = new EnemyData[0];
+
+        // Пикапы: «Танк» перед входом на арену (броня + дальнее ядро) и «Светляк»
+        // на арене (запасной инструмент метания). Оба доступны до боя.
+        d.powerups = new[]
+        {
+            new PowerupData(-3.5f, -2f, BeaverForm.Tank),   // перед ареной
+            new PowerupData(1f, -2f, BeaverForm.Firefly),   // на входе арены
+        };
+
+        // Босс «Барон Выдра»: центр арены, HP=5, патруль между стен (0..20).
+        d.bosses = new[]
+        {
+            new BossData(10f, -1.8f, 5, 0f, 20f),
+        };
+
+        // Финиша НЕТ: hasFinish остаётся false → победа по смерти босса.
         return d;
     }
 }

@@ -116,6 +116,39 @@ public static class GameArt
         { 'd', new Color(0.14f, 0.40f, 0.16f) }, // база/опора пружины
     };
 
+    // Пикап «Бобр-Светляк» (биом Пещеры): жёлтый фонарик-светлячок с сиянием.
+    static readonly Dictionary<char, Color> powerupFireflyPalette = new Dictionary<char, Color>
+    {
+        { 'Y', new Color(1.00f, 0.90f, 0.35f) }, // яркое жёлтое тело
+        { 'o', new Color(0.85f, 0.65f, 0.12f) }, // тёмно-жёлтый контур
+        { 'w', new Color(1.00f, 1.00f, 0.80f) }, // белый блик
+        { 'g', new Color(1.00f, 0.98f, 0.60f, 0.55f) }, // полупрозрачное сияние
+        { 'd', new Color(0.35f, 0.27f, 0.05f) }, // тёмная деталь (голова/лапки)
+    };
+
+    // Пикап «Бобр-Танк» (биом Крепость): стальной шлем/броня с заклёпками.
+    static readonly Dictionary<char, Color> powerupTankPalette = new Dictionary<char, Color>
+    {
+        { 'S', new Color(0.80f, 0.82f, 0.88f) }, // блик стали
+        { 'M', new Color(0.58f, 0.61f, 0.66f) }, // основной металл
+        { 'm', new Color(0.40f, 0.43f, 0.48f) }, // тень металла
+        { 'D', new Color(0.22f, 0.24f, 0.28f) }, // тёмный контур
+        { 'r', new Color(0.90f, 0.70f, 0.25f) }, // заклёпки (латунь)
+    };
+
+    // Босс «Барон Выдра» (биом Крепость): тёмная зловещая выдра-магнат
+    // в цилиндре, с горящими глазами. Два кадра (лёгкое покачивание).
+    static readonly Dictionary<char, Color> bossPalette = new Dictionary<char, Color>
+    {
+        { 'K', new Color(0.10f, 0.09f, 0.12f) }, // чёрный цилиндр/контур
+        { 'B', new Color(0.28f, 0.22f, 0.18f) }, // тёмный мех выдры
+        { 'b', new Color(0.40f, 0.33f, 0.26f) }, // мех светлее (морда/брюхо)
+        { 'e', new Color(1.00f, 0.25f, 0.10f) }, // горящие красные глаза
+        { 'w', new Color(1.00f, 0.95f, 0.80f) }, // клыки/блик
+        { 'R', new Color(0.55f, 0.10f, 0.12f) }, // багряный плащ-воротник
+        { 'y', new Color(0.85f, 0.70f, 0.25f) }, // золотая цепь/детали магната
+    };
+
     // Облако / холм (фон)
     static readonly Dictionary<char, Color> cloudPalette = new Dictionary<char, Color>
     {
@@ -606,6 +639,94 @@ public static class GameArt
         "......rRrR......",
     };
 
+    // ================== ПИКАП «БОБР-СВЕТЛЯК» (16x16) ==================
+    // Светлячок-фонарик: жёлтое тело в мягком сиянии, тёмная головка.
+    static readonly string[] powerupFirefly =
+    {
+        "gg....dd....gg..",
+        "g....dddd....g..",
+        ".....dwwd.......",
+        "...ooYYYYoo.....",
+        "..oYYYwYYYYo..g.",
+        ".oYYYwwYYYYYo...",
+        ".oYYYYYYYYYYo...",
+        "goYYYYYYYYYYog..",
+        ".oYYYYYYYYYYo...",
+        ".oYYYYwYYYYYo...",
+        "..oYYYwYYYYo..g.",
+        "...ooYYYYoo.....",
+        ".....oYYo.......",
+        "g....oYYo....g..",
+        "gg...oooo...gg..",
+        "..g........g....",
+    };
+
+    // ================== ПИКАП «БОБР-ТАНК» (16x16) ==================
+    // Стальной шлем-броня с гребнем, забралом и латунными заклёпками.
+    static readonly string[] powerupTank =
+    {
+        ".......SS.......",
+        "......SMMS......",
+        "......SMMS......",
+        "....SMMMMMMS....",
+        "..SMMMMMMMMMMS..",
+        ".SMMMMMMMMMMMMS.",
+        "SMrMMMMMMMMMMrMS",
+        "SMMMMMMMMMMMMMMS",
+        "mMMMDDDDDDMMMMMm",
+        "mMMMmmmmmmMMMMMm",
+        "mMMMMMMMMMMMMMMm",
+        ".mMrMMMMMMMMrMm.",
+        "..mMMMMMMMMMMm..",
+        "...mmMMMMMMmm...",
+        "....DmmmmmmD....",
+        "......DDDD......",
+    };
+
+    // ================== БОСС «БАРОН ВЫДРА» (16x16, смотрит влево) ==================
+    // Тёмная выдра-магнат в чёрном цилиндре, красные глаза, багряный воротник,
+    // золотая цепь. Кадр 1 — спокойная поза.
+    static readonly string[] bossBaron1 =
+    {
+        "....KKKKKKKK....",
+        "....KKKKKKKK....",
+        "...KKKKKKKKKK...",
+        "....BBBBBBBB....",
+        "...BBBBBBBBBB...",
+        "..BBbBeBBeBbBB..",
+        "..BBbBeBBeBbBB..",
+        "..BBbbwwwwbbBB..",
+        "..BBbbwBBwbbBB..",
+        "..RBBbbbbbbBBR..",
+        ".RRBBByyyyBBBRR.",
+        ".RRBByBBBByBBRR.",
+        "..BBByBBBByBBB..",
+        "..BBBBBBBBBBBB..",
+        "..BB.BBBB.BB....",
+        "..KK..KK..KK....",
+    };
+
+    // Кадр 2 — лёгкое покачивание (плечи/воротник чуть иначе, глаза горят ярче).
+    static readonly string[] bossBaron2 =
+    {
+        "....KKKKKKKK....",
+        "....KKKKKKKK....",
+        "...KKKKKKKKKK...",
+        "....BBBBBBBB....",
+        "...BBBBBBBBBB...",
+        "..BBbBeBBeBbBB..",
+        "..BBbBeBBeBbBB..",
+        "..BBbbwwwwbbBB..",
+        "..BBbbwBBwbbBB..",
+        ".RBBBbbbbbbBBBR.",
+        "RRRBByyyyyyBBRRR",
+        ".RRBByBBBByBBRR.",
+        "..BBByBBBByBBB..",
+        "..BBBBBBBBBBBB..",
+        "....BB.BBBB.BB..",
+        "....KK..KK..KK..",
+    };
+
     // ================== ФОН: ОБЛАКА И ХОЛМЫ ==================
 
     static readonly string[] cloudArt =
@@ -698,6 +819,22 @@ public static class GameArt
     // Пикап формы «Бобр-Прыгун».
     public static Sprite[] PowerupJumper()
         => new[] { PixelArt.Make("powerup_jump", powerupJump, powerupJumpPalette) };
+
+    // Пикап формы «Бобр-Светляк» (биом Пещеры).
+    public static Sprite[] PowerupFirefly()
+        => new[] { PixelArt.Make("powerup_firefly", powerupFirefly, powerupFireflyPalette) };
+
+    // Пикап формы «Бобр-Танк» (биом Крепость).
+    public static Sprite[] PowerupTank()
+        => new[] { PixelArt.Make("powerup_tank", powerupTank, powerupTankPalette) };
+
+    // Кадры босса «Барон Выдра» (два кадра покачивания).
+    public static Sprite[] BossBaron()
+        => new[]
+        {
+            PixelArt.Make("boss_baron1", bossBaron1, bossPalette),
+            PixelArt.Make("boss_baron2", bossBaron2, bossPalette),
+        };
 
     public static Sprite Cloud() => PixelArt.Make("cloud", cloudArt, cloudPalette);
     public static Sprite Hill() => PixelArt.Make("hill", hillArt, hillPalette);

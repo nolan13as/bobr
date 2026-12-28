@@ -295,6 +295,16 @@ public class GameManager : MonoBehaviour
         GUI.Label(new Rect(12, 36, 600, 30), formText, style);
 
         GUI.Label(new Rect(12, 64, 600, 30), "Esc / P — пауза", style);
+
+        // Если на уровне есть босс (ур.10) — показываем его HP полоской-сердечками.
+        var boss = FindAnyObjectByType<Boss>();
+        if (boss != null && boss.hp > 0)
+        {
+            string hearts = "";
+            for (int i = 0; i < boss.maxHp; i++)
+                hearts += (i < boss.hp) ? "♥" : "♡"; // ♥ полное / ♡ пустое
+            GUI.Label(new Rect(12, 96, 600, 30), $"Барон Выдра: {hearts}", style);
+        }
     }
 
     // Текст по центру экрана со смещением по Y.

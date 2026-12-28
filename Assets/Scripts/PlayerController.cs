@@ -33,6 +33,22 @@ public class PlayerController : MonoBehaviour
     [Header("Форма «Бобр-Прыгун» (биом Болото)")]
     public float jumperDuration = 20f;     // длинная форма — на весь болотный участок
 
+    [Header("Форма «Бобр-Светляк» (биом Пещеры)")]
+    public float fireflyDuration = 20f;    // длительность формы Светляк, с
+    public float orbSpeed = 11f;           // скорость светошара
+    public float orbLife = 2.2f;           // время жизни светошара, с
+    public float orbDistance = 16f;        // максимальная дистанция светошара
+    public float orbCooldown = 0.45f;      // кулдаун между бросками светошара
+
+    [Header("Форма «Бобр-Танк» (биом Крепость)")]
+    // Танк живёт на весь уровень-арену (длинная форма), чтобы бой с боссом был
+    // посильным и броня не слетала посреди драки.
+    public float tankDuration = 60f;       // длительность формы Танк, с (фактически на уровень)
+    public float cannonSpeed = 16f;        // скорость ядра (быстрее светошара)
+    public float cannonLife = 2.5f;        // время жизни ядра, с
+    public float cannonDistance = 24f;     // максимальная дистанция ядра
+    public float cannonCooldown = 0.7f;    // кулдаун между выстрелами ядром
+
     // Базовая гравитация вне воды (эталон для восстановления).
     const float NormalGravity = 3f;
 
@@ -62,6 +78,12 @@ public class PlayerController : MonoBehaviour
 
     float dashTimer;      // остаток времени активного рывка
     float dashCdTimer;    // остаток перезарядки рывка
+
+    // --- Метание (Светляк) / выстрел (Танк) ---
+    float throwCdTimer;   // общий кулдаун дальней атаки (светошар/ядро)
+
+    // Косметический жёлтый ореол-ребёнок вокруг игрока (только в форме Светляк).
+    GameObject halo;
 
     SpriteAnimator anim;
     // Кэш наборов кадров бобра (строятся один раз в GameArt/PixelArt).
@@ -153,14 +175,28 @@ public class PlayerController : MonoBehaviour
             Sfx.Jump();
         }
 
-        // Кнопка удара (X / Ctrl). В форме Таран она запускает РЫВОК-ТАРАН
-        // (обычный удар на время формы заменён), в остальных формах — обычный удар.
+        // Кнопка удара (X / Ctrl). Поведение зависит от формы:
+        //   Таран   — РЫВОК-ТАРАН (обычный удар заменён на рывок);
+        //   Светляк — МЕТАНИЕ светошара вперёд по facing (с кулдауном);
+        //   Танк    — ДАЛЬНИЙ ВЫСТРЕЛ ядром вперёд по facing (с кулдауном);
+        //   прочее  — обычный удар дубиной.
         if (Input.GetKeyDown(KeyCode.X) || Input.GetKeyDown(KeyCode.LeftControl))
         {
-            if (CurrentForm == BeaverForm.Taran)
-                TryStartDash();
-            else
-                Attack();
+            switch (CurrentForm)
+            {
+                case BeaverForm.Taran:
+                    TryStartDash();
+                    break;
+                case BeaverForm.Firefly:
+                    TryThrowOrb();
+                    break;
+                case BeaverForm.Tank:
+                    TryFireCannon();
+                    break;
+                default:
+                    Attack();
+                    break;
+            }
         }
 
         UpdateAnimation(h);
@@ -175,6 +211,7 @@ public class PlayerController : MonoBehaviour
     void UpdateFormTimers()
     {
         if (dashCdTimer > 0f) dashCdTimer -= Time.deltaTime;
+        if (throwCdTimer > 0f) throwCdTimer -= Time.deltaTime;
         if (dashTimer > 0f)
         {
             dashTimer -= Time.deltaTime;
@@ -244,6 +281,7 @@ public class PlayerController : MonoBehaviour
         // При любой смене формы прерываем текущий рывок, чтобы не залипла скорость.
         if (IsDashing) EndDash();
         dashCdTimer = 0f;
+        throwCdTimer = 0f;
 
         BeaverForm prev = CurrentForm;
         CurrentForm = form;
@@ -259,6 +297,12 @@ public class PlayerController : MonoBehaviour
                 break;
             case BeaverForm.Jumper:
                 FormTimeLeft = jumperDuration;
+                break;
+            case BeaverForm.Firefly:
+                FormTimeLeft = fireflyDuration;
+                break;
+            case BeaverForm.Tank:
+                FormTimeLeft = tankDuration;
                 break;
             case BeaverForm.Normal:
             default:
@@ -296,9 +340,50 @@ public class PlayerController : MonoBehaviour
                 // зеленоватый оттенок «пружинистого» бобра-прыгуна
                 sr.color = new Color(0.6f, 1f, 0.55f, 1f);
                 break;
+            case BeaverForm.Firefly:
+                // тёплый жёлтый оттенок «светящегося» бобра-светляка
+                sr.color = new Color(1f, 0.95f, 0.5f, 1f);
+                break;
+            case BeaverForm.Tank:
+                // серо-стальной оттенок бронированного бобра-танка
+                sr.color = new Color(0.65f, 0.68f, 0.72f, 1f);
+                break;
             default:
                 sr.color = Color.white; // обычный вид
                 break;
+        }
+
+        // Косметический ореол включаем только в форме Светляк.
+        SetHalo(form == BeaverForm.Firefly);
+    }
+
+    // --- Косметический ореол Светляка (жёлтый полупрозрачный спрайт-ребёнок) ---
+    // Никакого настоящего освещения: просто полупрозрачный жёлтый круг-квадрат
+    // позади игрока, чтобы передать «свет во тьме» пещер. Включается в форме
+    // Светляк, выключается при возврате в Normal/другую форму и при смерти.
+    void SetHalo(bool on)
+    {
+        if (on)
+        {
+            if (halo == null)
+            {
+                halo = new GameObject("FireflyHalo");
+                halo.transform.SetParent(transform, false);
+                halo.transform.localPosition = Vector3.zero;
+                // Крупнее игрока, чтобы ореол окружал его.
+                halo.transform.localScale = new Vector3(3.2f, 3.2f, 1f);
+                var hsr = halo.AddComponent<SpriteRenderer>();
+                hsr.sprite = SpriteUtil.MakeSprite(new Color(1f, 0.92f, 0.45f, 0.22f));
+                hsr.sortingOrder = -1; // позади игрока (у игрока sortingOrder 0)
+            }
+        }
+        else
+        {
+            if (halo != null)
+            {
+                Destroy(halo);
+                halo = null;
+            }
         }
     }
 
@@ -323,6 +408,49 @@ public class PlayerController : MonoBehaviour
         dashCdTimer = dashCooldown;
         // Гасим разгон, чтобы бобёр не улетал по инерции после рывка.
         rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
+    }
+
+    // --- Метание светошара (Светляк) ---
+
+    void TryThrowOrb()
+    {
+        if (throwCdTimer > 0f) return;
+        throwCdTimer = orbCooldown;
+
+        // Короткий визуал замаха + звук (переиспользуем анимацию удара).
+        if (anim != null)
+        {
+            anim.Play("attack", attackFrames, 10f, false);
+            attackLock = 0.2f;
+        }
+
+        // Светошар вылетает перед бобром по facing, чуть выше центра.
+        Vector3 spawn = transform.position + new Vector3(facing * 0.6f, 0.1f, 0f);
+        Projectile.Spawn(spawn, new Vector2(facing, 0f), ProjectileTeam.Player,
+            orbSpeed, orbLife, orbDistance, 1,
+            new Color(1f, 0.95f, 0.45f), 0.45f); // жёлтый светящийся шар
+        Sfx.Powerup();
+    }
+
+    // --- Дальний выстрел ядром (Танк) ---
+
+    void TryFireCannon()
+    {
+        if (throwCdTimer > 0f) return;
+        throwCdTimer = cannonCooldown;
+
+        if (anim != null)
+        {
+            anim.Play("attack", attackFrames, 10f, false);
+            attackLock = 0.2f;
+        }
+
+        // Ядро — быстрее и мощнее светошара, стальной шар по facing.
+        Vector3 spawn = transform.position + new Vector3(facing * 0.6f, 0.1f, 0f);
+        Projectile.Spawn(spawn, new Vector2(facing, 0f), ProjectileTeam.Player,
+            cannonSpeed, cannonLife, cannonDistance, 1,
+            new Color(0.5f, 0.52f, 0.58f), 0.5f); // серо-стальное ядро
+        Sfx.Hit();
     }
 
     // Пока идёт удар — не перебиваем его ходьбой/прыжком.
@@ -404,13 +532,17 @@ public class PlayerController : MonoBehaviour
             inWaterCount++;
 
         var eDash = other.GetComponent<Enemy>();
+        var bossDash = other.GetComponent<Boss>();
 
         // Во время рывка-тарана бобёр НЕУЯЗВИМ и УБИВАЕТ врагов касанием
-        // в любую сторону (усиленный стомп). Шипы при этом не трогаем —
-        // рывок сквозь шипы безопасен (неуязвимость), но шипы не ломаются.
+        // в любую сторону (усиленный стомп). Боссу рывок наносит урон.
+        // Шипы при этом не трогаем — рывок сквозь шипы безопасен
+        // (неуязвимость), но шипы не ломаются.
         if (IsDashing)
         {
-            if (eDash != null)
+            if (bossDash != null)
+                bossDash.Damage(1);
+            else if (eDash != null)
             {
                 Destroy(eDash.gameObject);
                 Sfx.Stomp();
@@ -422,6 +554,31 @@ public class PlayerController : MonoBehaviour
         if (other.GetComponent<Hazard>() != null)
         {
             Die();
+            return;
+        }
+
+        // Босс «Барон Выдра»: как враг, но с HP (стомп наносит урон, не убивает).
+        var boss = bossDash;
+        if (boss != null)
+        {
+            bool stompBoss = rb.linearVelocity.y < 0.1f &&
+                             transform.position.y > other.bounds.max.y - 0.35f;
+            if (stompBoss)
+            {
+                // Прыжок на голову босса — урон и отскок.
+                boss.Damage(1);
+                rb.linearVelocity = new Vector2(rb.linearVelocity.x, jumpForce * 0.7f);
+            }
+            else if (CurrentForm == BeaverForm.Tank)
+            {
+                // Броня Танка: боковой контакт с боссом НЕ убивает игрока,
+                // лишь слегка отталкивает (боссу урон не наносим — для этого ядро/стомп).
+                rb.linearVelocity = new Vector2(-facing * moveSpeed, rb.linearVelocity.y);
+            }
+            else
+            {
+                Die();
+            }
             return;
         }
 
@@ -437,11 +594,28 @@ public class PlayerController : MonoBehaviour
                 rb.linearVelocity = new Vector2(rb.linearVelocity.x, jumpForce * 0.7f);
                 Sfx.Stomp();
             }
+            else if (CurrentForm == BeaverForm.Tank)
+            {
+                // Броня Танка: боковой контакт с врагом не убивает игрока —
+                // враг уничтожается (отлетает), бобёр невредим.
+                Destroy(e.gameObject);
+                Sfx.Stomp();
+            }
             else
             {
                 Die();
             }
         }
+    }
+
+    // Публичный вход для вражеского снаряда (Projectile команды Enemy):
+    // попадание в игрока = смерть, если это не неуязвимый рывок и не броня Танка.
+    public void HitByProjectile()
+    {
+        if (GameManager.I != null && GameManager.I.State != GameState.Playing) return;
+        // Рывок-таран даёт неуязвимость; броня Танка держит удар снаряда.
+        if (IsDashing || CurrentForm == BeaverForm.Tank) return;
+        Die();
     }
 
     // Выход из водной зоны — уменьшаем счётчик (не ниже нуля на всякий случай).
@@ -460,9 +634,10 @@ public class PlayerController : MonoBehaviour
         // прыжки) в базовое, чтобы после респауна ничего не залипало.
         dashTimer = 0f;
         dashCdTimer = 0f;
+        throwCdTimer = 0f;
         CurrentForm = BeaverForm.Normal;
         FormTimeLeft = 0f;
-        ApplyFormVisual(BeaverForm.Normal);
+        ApplyFormVisual(BeaverForm.Normal); // в т.ч. гасит ореол Светляка (SetHalo(false))
 
         // Сброс водного состояния и гравитации (респаун может быть вне воды).
         inWaterCount = 0;

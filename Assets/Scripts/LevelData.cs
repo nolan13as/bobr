@@ -135,6 +135,24 @@ public struct FinishData
     }
 }
 
+// Босс (биом «Крепость», ур.10): позиция (x,y), HP и коридор патруля по X.
+// На уровне с боссом финиш-столба нет — победа засчитывается по смерти босса.
+[System.Serializable]
+public struct BossData
+{
+    public float x;
+    public float y;
+    public int hp;
+    public float patrolMin;
+    public float patrolMax;
+
+    public BossData(float x, float y, int hp, float patrolMin, float patrolMax)
+    {
+        this.x = x; this.y = y; this.hp = hp;
+        this.patrolMin = patrolMin; this.patrolMax = patrolMax;
+    }
+}
+
 // Полное описание одного уровня: массивы объектов + метаданные биома и
 // стартовая позиция игрока. Логики нет — только данные.
 [System.Serializable]
@@ -158,5 +176,20 @@ public class LevelData
     public HazardData[] hazards = new HazardData[0];
     public WaterData[] waters = new WaterData[0];
     public PowerupData[] powerups = new PowerupData[0];
+
+    // Финиш опционален. На уровне-арене с боссом (ур.10) финиша нет:
+    // hasFinish == false → столб не строится, победа — по смерти босса.
+    // Все старые уровни выставляют hasFinish = true (через SetFinish).
+    public bool hasFinish;
     public FinishData finish;
+
+    // Боссы уровня (обычно 0 или 1). Если массив пуст — босса нет.
+    public BossData[] bosses = new BossData[0];
+
+    // Удобный сеттер финиша: задаёт позицию и включает hasFinish.
+    public void SetFinish(float x, float y)
+    {
+        hasFinish = true;
+        finish = new FinishData(x, y);
+    }
 }
