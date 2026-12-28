@@ -44,6 +44,8 @@ public class GameManager : MonoBehaviour
     void Awake()
     {
         I = this;
+        // Количество уровней берём из каталога данных (сейчас 3 — биом «Лес»).
+        levelCount = Levels.Count;
         // Стартуем на заставке. Уровень НЕ строим — ждём, пока игрок начнёт.
         SetState(GameState.Title);
     }

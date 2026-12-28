@@ -32,8 +32,8 @@ public class GameBootstrap : MonoBehaviour
     }
 
     // --- публичный вход: (пере)строить уровень по индексу (1-based) ---
-    // Пока уровень один, index игнорируется по содержанию, но счётчик уровней
-    // честно прокидываем в GameManager (архитектурно заложено несколько).
+    // Строим уровень ИЗ данных Levels.Get(index): земля/платформы/враги/
+    // монеты/шипы/финиш/игрок. Счётчик уровней берётся из Levels.Count.
     public void BuildLevel(int index)
     {
         try
@@ -48,7 +48,10 @@ public class GameBootstrap : MonoBehaviour
             levelRoot = new GameObject("LevelRoot");
 
             EnsureCamera();
-            BuildLevelContents();
+
+            // Берём описание уровня из каталога и строим по нему.
+            LevelData data = Levels.Get(index);
+            BuildLevelContents(data);
 
             // Камера едет за новым игроком.
             var follow = Camera.main.GetComponent<CameraFollow>();
@@ -62,66 +65,54 @@ public class GameBootstrap : MonoBehaviour
         }
     }
 
-    // Наполнение уровня (единственный существующий уровень — срез).
-    void BuildLevelContents()
+    // Наполнение уровня по данным LevelData.
+    void BuildLevelContents(LevelData data)
     {
-        // Дальний фон (облака, холмы) — рисуется позади всего
+        if (data == null)
+        {
+            Debug.LogError("BuildLevelContents: data == null");
+            return;
+        }
+
+        // Цвет неба камеры — из данных (если задан).
+        if (data.hasSky && Camera.main != null)
+            Camera.main.backgroundColor = data.sky;
+
+        // Дальний фон (облака, холмы) — рисуется позади всего.
         CreateBackground();
 
-        // Земля с двумя ямами (центр X, центр Y, ширина)
-        CreateGround(-1f, -3f, 14f);   // сегмент 1:  -8 .. 6
-        CreateGround(15.5f, -3f, 13f); // сегмент 2:   9 .. 22  (яма 6..9)
-        CreateGround(33.5f, -3f, 17f); // сегмент 3:  25 .. 42  (яма 22..25)
+        // Земля
+        if (data.grounds != null)
+            foreach (var g in data.grounds)
+                CreateGround(g.x, g.y, g.width);
 
-        // Платформы-лесенка (x, y, ширина)
-        CreatePlatform(3f, -1f, 3f);
-        CreatePlatform(6.5f, 0.3f, 2f);   // помогает перепрыгнуть первую яму
-        CreatePlatform(13f, 1f, 3f);
-        CreatePlatform(18f, -0.5f, 4f);
-        CreatePlatform(23.5f, 0.3f, 2f);  // мостик над второй ямой
-        CreatePlatform(29f, 1f, 3f);
-        CreatePlatform(34f, 2.2f, 3f);
+        // Платформы
+        if (data.platforms != null)
+            foreach (var p in data.platforms)
+                CreatePlatform(p.x, p.y, p.width);
 
-        // Доп. платформы — делают уровень живее (все над землёй, не над ямами)
-        CreatePlatform(-4f, -0.5f, 2.5f); // ступенька в начале
-        CreatePlatform(26.5f, 2.8f, 2f);  // верхняя площадка над сегментом 3
-        CreatePlatform(38.5f, -0.5f, 2.5f); // перед финишем
+        // Шипы (опасность)
+        if (data.hazards != null)
+            foreach (var hz in data.hazards)
+                CreateHazard(hz.x, hz.y, hz.width);
 
-        // Враги (ставим чуть над землёй/платформами).
-        // Патрульные коридоры держим строго в пределах опоры (над землёй, не над ямами).
-        CreateEnemy(-1f, -2.2f, -5f, 4f);     // сегмент 1 (-8..6)
-        CreateEnemy(12f, -2.2f, 10f, 15f);    // сегмент 2 (9..22)
-        CreateEnemy(18f, 0.1f, 16.3f, 19.7f); // платформа x=18 (16..20)
-        CreateEnemy(28f, -2.2f, 26f, 32f);    // сегмент 3 (25..42)
-        CreateEnemy(34f, 3f, 32.8f, 35.2f);   // платформа x=34 (32.5..35.5)
+        // Враги
+        if (data.enemies != null)
+            foreach (var en in data.enemies)
+                CreateEnemy(en.x, en.y, en.patrolMin, en.patrolMax);
 
-        // Доп. враги (тоже с патрулём, в пределах опоры)
-        CreateEnemy(3f, -0.5f, 1.8f, 4.2f);   // платформа x=3 (1.5..4.5)
-        CreateEnemy(13f, 1.6f, 11.8f, 14.2f); // платформа x=13 (11.5..14.5)
-        CreateEnemy(38f, -2.2f, 36f, 41f);    // сегмент 3, ближе к финишу
-
-        // Монетки
+        // Монетки (считаем количество для HUD)
         int coins = 0;
-        coins += CreateCoin(3f, 0.2f);
-        coins += CreateCoin(6.5f, 1.3f);
-        coins += CreateCoin(13f, 2.2f);
-        coins += CreateCoin(18f, 0.8f);
-        coins += CreateCoin(23.5f, 1.3f);
-        coins += CreateCoin(29f, 2.2f);
-        coins += CreateCoin(38f, -2f);
-
-        // Доп. монетки (над опорой, не над ямами)
-        coins += CreateCoin(-4f, 0.3f);   // на начальной ступеньке
-        coins += CreateCoin(0f, -2f);     // на земле сегмента 1
-        coins += CreateCoin(26.5f, 3.7f); // на верхней площадке
-        coins += CreateCoin(40.5f, -2f);  // у финиша, на земле
+        if (data.coins != null)
+            foreach (var c in data.coins)
+                coins += CreateCoin(c.x, c.y);
         if (GameManager.I != null) GameManager.I.totalCoins = coins;
 
-        // Финиш в конце уровня
-        CreateFinish(40f, -1.5f);
+        // Финиш
+        CreateFinish(data.finish.x, data.finish.y);
 
-        // Игрок
-        player = CreatePlayer(-6f, 0f);
+        // Игрок (стартовая позиция из данных)
+        player = CreatePlayer(data.playerX, data.playerY);
     }
 
     // --- строители ---
@@ -219,6 +210,16 @@ public class GameBootstrap : MonoBehaviour
         var c = go.AddComponent<BoxCollider2D>();
         c.isTrigger = true;
         go.AddComponent<Finish>();
+    }
+
+    // Шипы: полоса зубьев на земле. Триггер-коллайдер, маркер Hazard.
+    // Высоту делаем небольшой (0.5), чтобы зубья торчали из земли, не из воздуха.
+    void CreateHazard(float x, float y, float w)
+    {
+        var go = MakeSquare("Hazard", x, y, w, 0.5f, GameArt.SpikeTile());
+        var c = go.AddComponent<BoxCollider2D>();
+        c.isTrigger = true;
+        go.AddComponent<Hazard>();
     }
 
     // Дальний фон: облака и холмы. sortingOrder ниже всех, без коллайдеров.

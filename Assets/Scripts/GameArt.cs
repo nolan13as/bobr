@@ -57,6 +57,16 @@ public static class GameArt
         { 'T', new Color(0.70f, 0.52f, 0.30f) }, // верхняя кромка
     };
 
+    // Шипы (серо-стальные зубья на тёмной базе)
+    static readonly Dictionary<char, Color> spikePalette = new Dictionary<char, Color>
+    {
+        { 'S', new Color(0.78f, 0.80f, 0.85f) }, // блик стали
+        { 'M', new Color(0.55f, 0.58f, 0.63f) }, // основной металл
+        { 'm', new Color(0.36f, 0.38f, 0.43f) }, // тень металла
+        { 'D', new Color(0.18f, 0.18f, 0.22f) }, // тёмная база/контур
+        { 'd', new Color(0.12f, 0.12f, 0.15f) }, // самая тёмная база
+    };
+
     // Облако / холм (фон)
     static readonly Dictionary<char, Color> cloudPalette = new Dictionary<char, Color>
     {
@@ -417,6 +427,27 @@ public static class GameArt
         "wwwwwwwwwwwwwwww",
     };
 
+    // Шипы: три стальных зуба на тёмной базе (16x16). Горизонтально тайлится.
+    static readonly string[] spikeTile =
+    {
+        "..S......S......",
+        "..S......S...S..",
+        ".SMS....SMS..S..",
+        ".SMS....SMS.SMS.",
+        ".MMm...SMMm.SMS.",
+        "SMMm...MMMm.MMm.",
+        "SMMm..SMMMmSMMm.",
+        "MMMm..MMMMmMMMmS",
+        "MMMmSMMMMMmMMMmM",
+        "DMMmMMMMMMmMMMmM",
+        "DDDDDDDDDDDDDDDD",
+        "DdDDdDDDdDDdDDDd",
+        "dDDdDDDdDDDdDDDD",
+        "DDDDdDDDDdDDDdDD",
+        "DdDDDDdDDDDDdDDD",
+        "dDDDdDDDdDDDdDDd",
+    };
+
     // ================== ФОН: ОБЛАКА И ХОЛМЫ ==================
 
     static readonly string[] cloudArt =
@@ -489,6 +520,8 @@ public static class GameArt
 
     public static Sprite GroundTile() => PixelArt.Make("ground_tile", groundTile, groundPalette);
     public static Sprite PlatformTile() => PixelArt.Make("platform_tile", platformTile, platformPalette);
+
+    public static Sprite SpikeTile() => PixelArt.Make("spike_tile", spikeTile, spikePalette);
 
     public static Sprite Cloud() => PixelArt.Make("cloud", cloudArt, cloudPalette);
     public static Sprite Hill() => PixelArt.Make("hill", hillArt, hillPalette);

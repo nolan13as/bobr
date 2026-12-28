@@ -157,6 +157,13 @@ public class PlayerController : MonoBehaviour
     {
         if (GameManager.I != null && GameManager.I.State != GameState.Playing) return;
 
+        // Шипы: смертельны при любом касании. Их НЕ убить ударом/стомпом.
+        if (other.GetComponent<Hazard>() != null)
+        {
+            Die();
+            return;
+        }
+
         var e = other.GetComponent<Enemy>();
         if (e != null)
         {
