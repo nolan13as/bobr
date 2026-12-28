@@ -7,7 +7,8 @@ public class Finish : MonoBehaviour
     {
         if (other.GetComponent<PlayerController>() != null)
         {
-            if (GameManager.I != null && !GameManager.I.complete)
+            // Засчитываем финиш только во время игры (один раз за уровень).
+            if (GameManager.I != null && GameManager.I.State == GameState.Playing)
             {
                 GameManager.I.Complete();
                 Sfx.Finish();

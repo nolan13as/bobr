@@ -1,47 +1,243 @@
 using UnityEngine;
 
-// Счёт, жизни, финиш уровня + простейший HUD через OnGUI (без Canvas,
-// чтобы ничего не настраивать в редакторе).
+// Состояния игрового цикла.
+public enum GameState { Title, Story, Playing, LevelComplete, GameOver, Victory }
+
+// Счёт, жизни, конечный автомат состояний игры + простейший HUD/экраны
+// через OnGUI (без Canvas, чтобы ничего не настраивать в редакторе).
 public class GameManager : MonoBehaviour
 {
     public static GameManager I;
 
+    [Header("Прогресс")]
     public int coins;
     public int totalCoins;
     public int lives = 3;
-    public bool complete;
 
-    GUIStyle style;
+    [Header("Уровни")]
+    public int levelCount = 1;   // всего уровней (архитектурно — несколько)
+    public int currentLevel = 1; // текущий (1-based)
 
-    void Awake() { I = this; }
+    // Текущее состояние автомата.
+    public GameState State { get; private set; } = GameState.Title;
+
+    // Пауза во время Playing (отдельный флаг, чтобы не плодить состояния).
+    bool paused;
+
+    // Какой экран истории показываем (0..storyScreens.Length-1).
+    int storyPage;
+
+    // Текст истории — дословно, разбит на экраны.
+    static readonly string[] storyScreens = new string[]
+    {
+        "Тихим утром на реке Бобр со своей женой Басей достраивал плотину.",
+        "Из-за леса выполз Барон Выдра — и уволок Басю за горизонт.",
+        "Бобр сжал дубину, крикнул: КУРВА! — и пошёл спасать любимую."
+    };
+
+    GameBootstrap boot;
+
+    GUIStyle style;       // обычный HUD-текст
+    GUIStyle bigStyle;    // крупный заголовок
+    GUIStyle midStyle;    // средний подзаголовок/подсказка
+
+    void Awake()
+    {
+        I = this;
+        // Стартуем на заставке. Уровень НЕ строим — ждём, пока игрок начнёт.
+        SetState(GameState.Title);
+    }
+
+    // Ищем строителя уровня лениво (на случай, если он создаётся позже).
+    GameBootstrap Boot()
+    {
+        if (boot == null) boot = FindAnyObjectByType<GameBootstrap>();
+        return boot;
+    }
+
+    // --- управление состоянием ---
+
+    void SetState(GameState s)
+    {
+        State = s;
+        paused = false;
+        // Геймплей движется только в Playing. Вне Playing — замораживаем время.
+        Time.timeScale = (s == GameState.Playing) ? 1f : 0f;
+    }
+
+    // Старт новой игры: сброс прогресса и показ истории.
+    void StartNewGame()
+    {
+        lives = 3;
+        coins = 0;
+        currentLevel = 1;
+        storyPage = 0;
+        SetState(GameState.Story);
+    }
+
+    // Запуск уровня по текущему номеру.
+    void StartLevel(int index)
+    {
+        currentLevel = index;
+        coins = 0;
+        var b = Boot();
+        if (b != null) b.BuildLevel(index);
+        SetState(GameState.Playing);
+    }
+
+    // --- внешние события от геймплея ---
 
     public void AddCoin() { coins++; }
 
-    public void Death()
+    // Смерть игрока. Жизнь долой; если жизней не осталось — проигрыш.
+    // Возвращает true, если игрок умер окончательно (GameOver),
+    // чтобы вызывающий не респаунил труп.
+    public bool Death()
     {
         lives--;
-        if (lives < 0) { lives = 3; coins = 0; } // мягкий рестарт
+        if (lives <= 0)
+        {
+            lives = 0;
+            SetState(GameState.GameOver);
+            return true;
+        }
+        return false;
     }
 
-    public void Complete() { complete = true; }
+    // Касание финиша.
+    public void Complete()
+    {
+        if (currentLevel < levelCount)
+            SetState(GameState.LevelComplete);
+        else
+            SetState(GameState.Victory);
+    }
+
+    // --- ввод (читается в Update; Input не зависит от timeScale) ---
+
+    void Update()
+    {
+        switch (State)
+        {
+            case GameState.Title:
+                if (StartPressed()) StartNewGame();
+                break;
+
+            case GameState.Story:
+                if (AnyAdvancePressed())
+                {
+                    storyPage++;
+                    if (storyPage >= storyScreens.Length)
+                        StartLevel(currentLevel); // история кончилась — в игру
+                }
+                break;
+
+            case GameState.Playing:
+                if (PausePressed()) paused = !paused;
+                Time.timeScale = paused ? 0f : 1f;
+                break;
+
+            case GameState.LevelComplete:
+                if (AnyAdvancePressed())
+                    StartLevel(currentLevel + 1); // грузим следующий уровень
+                break;
+
+            case GameState.GameOver:
+                if (StartPressed()) SetState(GameState.Title);
+                break;
+
+            case GameState.Victory:
+                if (StartPressed()) SetState(GameState.Title);
+                break;
+        }
+    }
+
+    static bool StartPressed()
+    {
+        return Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
+    }
+
+    static bool AnyAdvancePressed()
+    {
+        return Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) ||
+               Input.GetKeyDown(KeyCode.Space);
+    }
+
+    static bool PausePressed()
+    {
+        return Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.P);
+    }
+
+    // --- экраны/HUD ---
+
+    void EnsureStyles()
+    {
+        if (style != null) return;
+        style = new GUIStyle(GUI.skin.label);
+        style.fontSize = 22;
+        style.fontStyle = FontStyle.Bold;
+        style.normal.textColor = Color.white;
+
+        bigStyle = new GUIStyle(style) { fontSize = 48, alignment = TextAnchor.MiddleCenter };
+        midStyle = new GUIStyle(style) { fontSize = 26, alignment = TextAnchor.MiddleCenter };
+    }
 
     void OnGUI()
     {
-        if (style == null)
-        {
-            style = new GUIStyle(GUI.skin.label);
-            style.fontSize = 22;
-            style.fontStyle = FontStyle.Bold;
-            style.normal.textColor = Color.white;
-        }
-        GUI.Label(new Rect(12, 8, 500, 30),
-            $"Монеты: {coins}/{totalCoins}    Жизни: {lives}", style);
+        EnsureStyles();
 
-        if (complete)
+        switch (State)
         {
-            var big = new GUIStyle(style) { fontSize = 48, alignment = TextAnchor.MiddleCenter };
-            GUI.Label(new Rect(0, Screen.height / 2 - 40, Screen.width, 80),
-                "Уровень пройден!", big);
+            case GameState.Title:
+                Center("БОБР КУРВА", bigStyle, -60);
+                Center("2D-платформер про бобра с дубиной", midStyle, 0);
+                Center("Нажми Enter — играть", midStyle, 60);
+                break;
+
+            case GameState.Story:
+                int page = Mathf.Clamp(storyPage, 0, storyScreens.Length - 1);
+                Center(storyScreens[page], midStyle, -20);
+                Center("Нажми Enter / Пробел — дальше", style, 80);
+                break;
+
+            case GameState.Playing:
+                DrawHud();
+                if (paused)
+                {
+                    Center("Пауза", bigStyle, 0);
+                    Center("Esc / P — продолжить", midStyle, 60);
+                }
+                break;
+
+            case GameState.LevelComplete:
+                DrawHud();
+                Center("Уровень пройден!", bigStyle, -20);
+                Center("Нажми Enter — дальше", midStyle, 60);
+                break;
+
+            case GameState.GameOver:
+                Center("Игра окончена", bigStyle, -20);
+                Center("Нажми Enter — заново", midStyle, 60);
+                break;
+
+            case GameState.Victory:
+                Center("Ты спас Басю! Курва!", bigStyle, -20);
+                Center("Нажми Enter — в начало", midStyle, 60);
+                break;
         }
+    }
+
+    // Верхний HUD: монеты, жизни, номер уровня, подсказка паузы.
+    void DrawHud()
+    {
+        GUI.Label(new Rect(12, 8, 600, 30),
+            $"Монеты: {coins}/{totalCoins}    Жизни: {lives}    Уровень: {currentLevel}/{levelCount}", style);
+        GUI.Label(new Rect(12, 36, 600, 30), "Esc / P — пауза", style);
+    }
+
+    // Текст по центру экрана со смещением по Y.
+    void Center(string text, GUIStyle s, float dy)
+    {
+        GUI.Label(new Rect(0, Screen.height / 2 - 40 + dy, Screen.width, 80), text, s);
     }
 }

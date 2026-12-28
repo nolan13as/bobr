@@ -20,8 +20,8 @@ public class Enemy : MonoBehaviour
 
     void Update()
     {
-        // Уровень пройден — замираем (как игрок)
-        if (GameManager.I != null && GameManager.I.complete) return;
+        // Вне Playing — замираем (как игрок)
+        if (GameManager.I != null && GameManager.I.State != GameState.Playing) return;
 
         // Границы не заданы (max <= min) — стоим на месте (обратная совместимость)
         if (patrolMax <= patrolMin) return;

@@ -1,13 +1,14 @@
 using UnityEngine;
 
-// Строит первый уровень «Бобр Курва» кодом (в духе Felix the Cat, level 1):
+// Строит уровень «Бобр Курва» кодом (в духе Felix the Cat, level 1):
 // земля с ямами, платформы-лесенка, враги, монетки, финиш.
+// Строит НЕ сам по себе, а по команде GameManager (BuildLevel).
 // Нужен ровно один пустой GameObject с этим скриптом. Нажми Play.
 public class GameBootstrap : MonoBehaviour
 {
-    // Автозапуск: сами создаём объект-строитель при входе в Play.
+    // Автозапуск: сами создаём объект-строитель и GameManager при входе в Play.
     // Благодаря этому сцену настраивать не нужно — достаточно нажать Play
-    // в любой (даже пустой) сцене, уровень построится сам.
+    // в любой (даже пустой) сцене: сразу покажется заставка (Title).
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void AutoBoot()
     {
@@ -15,12 +16,55 @@ public class GameBootstrap : MonoBehaviour
             new GameObject("GameBootstrap").AddComponent<GameBootstrap>();
     }
 
+    // Корень всех объектов уровня — чтобы разом пересоздавать уровень.
+    GameObject levelRoot;
+    // Текущий игрок (для перенаправления камеры).
+    GameObject player;
+
     void Awake()
     {
-        var gm = new GameObject("GameManager").AddComponent<GameManager>();
+        // Больше НЕ строим уровень здесь. Только гарантируем наличие
+        // GameManager и камеры, чтобы показалась заставка.
+        if (GameManager.I == null)
+            new GameObject("GameManager").AddComponent<GameManager>();
 
         EnsureCamera();
+    }
 
+    // --- публичный вход: (пере)строить уровень по индексу (1-based) ---
+    // Пока уровень один, index игнорируется по содержанию, но счётчик уровней
+    // честно прокидываем в GameManager (архитектурно заложено несколько).
+    public void BuildLevel(int index)
+    {
+        try
+        {
+            // Сносим старый уровень целиком, если он был.
+            if (levelRoot != null)
+            {
+                Destroy(levelRoot);
+                levelRoot = null;
+            }
+
+            levelRoot = new GameObject("LevelRoot");
+
+            EnsureCamera();
+            BuildLevelContents();
+
+            // Камера едет за новым игроком.
+            var follow = Camera.main.GetComponent<CameraFollow>();
+            if (follow == null) follow = Camera.main.gameObject.AddComponent<CameraFollow>();
+            if (player != null) follow.target = player.transform;
+        }
+        catch (System.Exception e)
+        {
+            // Одна понятная строка в консоли вместо каскада.
+            Debug.LogError("BuildLevel упал: " + e);
+        }
+    }
+
+    // Наполнение уровня (единственный существующий уровень — срез).
+    void BuildLevelContents()
+    {
         // Дальний фон (облака, холмы) — рисуется позади всего
         CreateBackground();
 
@@ -71,21 +115,22 @@ public class GameBootstrap : MonoBehaviour
         coins += CreateCoin(0f, -2f);     // на земле сегмента 1
         coins += CreateCoin(26.5f, 3.7f); // на верхней площадке
         coins += CreateCoin(40.5f, -2f);  // у финиша, на земле
-        gm.totalCoins = coins;
+        if (GameManager.I != null) GameManager.I.totalCoins = coins;
 
         // Финиш в конце уровня
         CreateFinish(40f, -1.5f);
 
-        var player = CreatePlayer(-6f, 0f);
-        var follow = Camera.main.gameObject.AddComponent<CameraFollow>();
-        follow.target = player.transform;
+        // Игрок
+        player = CreatePlayer(-6f, 0f);
     }
 
     // --- строители ---
+    // Все объекты уровня вешаем на LevelRoot, чтобы сносить одним Destroy.
 
-    static GameObject MakeSquare(string name, float x, float y, float w, float h, Color c)
+    GameObject MakeSquare(string name, float x, float y, float w, float h, Color c)
     {
         var go = new GameObject(name);
+        if (levelRoot != null) go.transform.SetParent(levelRoot.transform, true);
         go.transform.position = new Vector3(x, y, 0f);
         go.transform.localScale = new Vector3(w, h, 1f);
         go.AddComponent<SpriteRenderer>().sprite = SpriteUtil.MakeSprite(c);
@@ -94,9 +139,10 @@ public class GameBootstrap : MonoBehaviour
 
     // Тот же механизм (localScale = (w,h)), но вместо цветного квадрата —
     // готовый пиксель-арт спрайт. w,h не трогаем, чтобы не поехали коллайдеры.
-    static GameObject MakeSquare(string name, float x, float y, float w, float h, Sprite sprite)
+    GameObject MakeSquare(string name, float x, float y, float w, float h, Sprite sprite)
     {
         var go = new GameObject(name);
+        if (levelRoot != null) go.transform.SetParent(levelRoot.transform, true);
         go.transform.position = new Vector3(x, y, 0f);
         go.transform.localScale = new Vector3(w, h, 1f);
         var sr = go.AddComponent<SpriteRenderer>();

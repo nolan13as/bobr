@@ -45,8 +45,8 @@ public class PlayerController : MonoBehaviour
 
     void Update()
     {
-        // Уровень пройден — замираем
-        if (GameManager.I != null && GameManager.I.complete)
+        // Вне состояния Playing геймплей стоит (заставка/история/пауза/финал).
+        if (GameManager.I != null && GameManager.I.State != GameState.Playing)
         {
             rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
             return;
@@ -155,7 +155,7 @@ public class PlayerController : MonoBehaviour
 
     void OnTriggerEnter2D(Collider2D other)
     {
-        if (GameManager.I != null && GameManager.I.complete) return;
+        if (GameManager.I != null && GameManager.I.State != GameState.Playing) return;
 
         var e = other.GetComponent<Enemy>();
         if (e != null)
@@ -178,7 +178,8 @@ public class PlayerController : MonoBehaviour
 
     void Die()
     {
-        if (GameManager.I != null) GameManager.I.Death();
+        // Death() вернёт true, если жизни кончились → GameOver, труп не респауним.
+        if (GameManager.I != null && GameManager.I.Death()) return;
         transform.position = startPos;
         rb.linearVelocity = Vector2.zero;
     }
