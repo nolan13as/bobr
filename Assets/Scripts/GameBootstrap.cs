@@ -5,6 +5,16 @@ using UnityEngine;
 // Нужен ровно один пустой GameObject с этим скриптом. Нажми Play.
 public class GameBootstrap : MonoBehaviour
 {
+    // Автозапуск: сами создаём объект-строитель при входе в Play.
+    // Благодаря этому сцену настраивать не нужно — достаточно нажать Play
+    // в любой (даже пустой) сцене, уровень построится сам.
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void AutoBoot()
+    {
+        if (FindAnyObjectByType<GameBootstrap>() == null)
+            new GameObject("GameBootstrap").AddComponent<GameBootstrap>();
+    }
+
     void Awake()
     {
         var gm = new GameObject("GameManager").AddComponent<GameManager>();
