@@ -11,6 +11,13 @@ public class Enemy : MonoBehaviour
 
     int dir = 1; // направление движения: 1 — вправо, -1 — влево
 
+    void Start()
+    {
+        var anim = GetComponent<SpriteAnimator>();
+        if (anim != null)
+            anim.Play("bug_walk", GameArt.EnemyWalk(), 6f, true);
+    }
+
     void Update()
     {
         // Уровень пройден — замираем (как игрок)

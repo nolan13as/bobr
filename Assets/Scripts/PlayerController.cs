@@ -24,6 +24,10 @@ public class PlayerController : MonoBehaviour
     int facing = 1;
     bool grounded;
 
+    SpriteAnimator anim;
+    // Кэш наборов кадров бобра (строятся один раз в GameArt/PixelArt).
+    Sprite[] idleFrames, walkFrames, jumpFrames, attackFrames;
+
     void Awake()
     {
         rb = GetComponent<Rigidbody2D>();
@@ -31,6 +35,12 @@ public class PlayerController : MonoBehaviour
         rb.freezeRotation = true;
         rb.gravityScale = 3f;
         startPos = transform.position;
+
+        anim = GetComponent<SpriteAnimator>();
+        idleFrames = GameArt.BeaverIdle();
+        walkFrames = GameArt.BeaverWalk();
+        jumpFrames = GameArt.BeaverJump();
+        attackFrames = GameArt.BeaverAttack();
     }
 
     void Update()
@@ -67,9 +77,39 @@ public class PlayerController : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.X) || Input.GetKeyDown(KeyCode.LeftControl))
             Attack();
 
+        UpdateAnimation(h);
+
         // Падение в яму
         if (transform.position.y < killY)
             Die();
+    }
+
+    // Пока идёт удар — не перебиваем его ходьбой/прыжком.
+    float attackLock;
+
+    void UpdateAnimation(float h)
+    {
+        if (anim == null) return;
+
+        // Таймер блокировки анимации удара.
+        if (attackLock > 0f)
+        {
+            attackLock -= Time.deltaTime;
+            return;
+        }
+
+        if (!grounded)
+        {
+            anim.Play("jump", jumpFrames, 1f, true);
+        }
+        else if (Mathf.Abs(h) > 0.01f)
+        {
+            anim.Play("walk", walkFrames, 10f, true);
+        }
+        else
+        {
+            anim.Play("idle", idleFrames, 3f, true);
+        }
     }
 
     bool IsGrounded()
@@ -86,6 +126,13 @@ public class PlayerController : MonoBehaviour
 
     void Attack()
     {
+        // анимация замаха дубиной (не зацикленная), блокируем перебивание на время удара
+        if (anim != null)
+        {
+            anim.Play("attack", attackFrames, 10f, false);
+            attackLock = 0.25f;
+        }
+
         Vector2 center = (Vector2)transform.position + Vector2.right * (facing * attackRange);
 
         // визуал дубины — короткая вспышка перед бобром

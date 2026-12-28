@@ -1,0 +1,498 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+// Рисунки игры: ASCII-карты + палитры и методы, отдающие готовые кадры.
+// Все спрайты кэшируются в PixelArt по ключу, так что строятся один раз.
+public static class GameArt
+{
+    // ================== ПАЛИТРЫ ==================
+
+    // Бобёр
+    static readonly Dictionary<char, Color> beaverPalette = new Dictionary<char, Color>
+    {
+        { 'D', new Color(0.30f, 0.18f, 0.08f) }, // тёмный контур/мех
+        { 'B', new Color(0.50f, 0.32f, 0.16f) }, // основной мех
+        { 'b', new Color(0.78f, 0.62f, 0.40f) }, // светлое брюшко/морда
+        { 't', new Color(0.26f, 0.15f, 0.07f) }, // хвост-лопата
+        { 'e', new Color(0.05f, 0.05f, 0.05f) }, // глаз/нос
+        { 'o', new Color(1.00f, 0.55f, 0.20f) }, // зубы/детали (светлый)
+        { 'C', new Color(0.55f, 0.37f, 0.18f) }, // рукоять дубины
+        { 'H', new Color(0.42f, 0.27f, 0.12f) }, // голова дубины
+    };
+
+    // Враг (злой жук)
+    static readonly Dictionary<char, Color> bugPalette = new Dictionary<char, Color>
+    {
+        { 'R', new Color(0.80f, 0.20f, 0.20f) }, // панцирь
+        { 'r', new Color(0.60f, 0.12f, 0.12f) }, // тёмный панцирь/контур
+        { 'd', new Color(0.30f, 0.06f, 0.06f) }, // лапы/низ
+        { 'e', new Color(0.05f, 0.05f, 0.05f) }, // глаз
+        { 'w', new Color(1.00f, 1.00f, 1.00f) }, // блик глаза
+        { 'y', new Color(1.00f, 0.85f, 0.30f) }, // пятна на панцире
+    };
+
+    // Монета
+    static readonly Dictionary<char, Color> coinPalette = new Dictionary<char, Color>
+    {
+        { 'Y', new Color(1.00f, 0.84f, 0.12f) }, // золото
+        { 'o', new Color(0.80f, 0.60f, 0.05f) }, // тёмное золото/контур
+        { 'w', new Color(1.00f, 0.98f, 0.70f) }, // блик
+    };
+
+    // Тайл земли / платформы
+    static readonly Dictionary<char, Color> groundPalette = new Dictionary<char, Color>
+    {
+        { 'g', new Color(0.30f, 0.65f, 0.22f) }, // трава
+        { 'G', new Color(0.22f, 0.52f, 0.16f) }, // тёмная трава
+        { 'E', new Color(0.45f, 0.30f, 0.16f) }, // земля
+        { 'e', new Color(0.35f, 0.22f, 0.11f) }, // тёмная земля
+        { 'd', new Color(0.28f, 0.17f, 0.08f) }, // крапинки/камушки
+    };
+
+    static readonly Dictionary<char, Color> platformPalette = new Dictionary<char, Color>
+    {
+        { 'W', new Color(0.60f, 0.42f, 0.22f) }, // дерево светлое
+        { 'w', new Color(0.46f, 0.31f, 0.15f) }, // дерево тёмное
+        { 'l', new Color(0.34f, 0.22f, 0.10f) }, // прожилки
+        { 'T', new Color(0.70f, 0.52f, 0.30f) }, // верхняя кромка
+    };
+
+    // Облако / холм (фон)
+    static readonly Dictionary<char, Color> cloudPalette = new Dictionary<char, Color>
+    {
+        { 'W', new Color(1.00f, 1.00f, 1.00f) }, // белый
+        { 'w', new Color(0.88f, 0.92f, 1.00f) }, // лёгкая тень
+    };
+
+    static readonly Dictionary<char, Color> hillPalette = new Dictionary<char, Color>
+    {
+        { 'g', new Color(0.42f, 0.70f, 0.38f) }, // дальний холм
+        { 'G', new Color(0.34f, 0.60f, 0.30f) }, // тень холма
+    };
+
+    // ================== БОБЁР (16x16, смотрит вправо) ==================
+
+    // idle кадр 1
+    static readonly string[] beaverIdle1 =
+    {
+        "......DDDD......",
+        ".....DBBBBD.....",
+        "....DBbbbBBD....",
+        "....DBbeobBD....",
+        "....DBbbbbeD....",
+        ".....DBbbbD.C...",
+        "....DBBBBBBDC...",
+        "...DBbbbbbbBHH..",
+        "..tDBbbbbbbBHH..",
+        ".ttDBbbbbbbBD...",
+        "tttDBBBBBBBBD...",
+        ".ttDBB.DD.BBD...",
+        "...DBD....DBD...",
+        "...DDD....DDD...",
+        "..DBBD....DBBD..",
+        "..DDDD....DDDD..",
+    };
+
+    // idle кадр 2 (лёгкое дыхание — тело на 1px ниже/шире)
+    static readonly string[] beaverIdle2 =
+    {
+        "......DDDD......",
+        "......DDDD......",
+        ".....DBBBBD.....",
+        "....DBbbbBBD....",
+        "....DBbeobBD....",
+        "....DBbbbbeD.C..",
+        "....DBbbbbBDC...",
+        "...DBBBBBBBBHH..",
+        "..tDBbbbbbbBHH..",
+        ".ttDBbbbbbbBD...",
+        "tttDBbbbbbbBD...",
+        ".ttDBBBBBBBBD...",
+        "...DBB.DD.BBD...",
+        "...DBD....DBD...",
+        "..DBBD....DBBD..",
+        "..DDDD....DDDD..",
+    };
+
+    // walk кадры (ноги двигаются, хвост качается)
+    static readonly string[] beaverWalk1 =
+    {
+        "......DDDD......",
+        ".....DBBBBD.....",
+        "....DBbbbBBD....",
+        "....DBbeobBD....",
+        "....DBbbbbeD....",
+        ".....DBbbbD.C...",
+        "....DBBBBBBDC...",
+        "...DBbbbbbbBHH..",
+        "..tDBbbbbbbBHH..",
+        ".ttDBbbbbbbBD...",
+        "tttDBBBBBBBBD...",
+        ".ttDBB.DD.BBD...",
+        "....DBD...DBD...",
+        "...DBBD....DBD..",
+        "..DBBD......DD..",
+        "..DDD...........",
+    };
+
+    static readonly string[] beaverWalk2 =
+    {
+        "......DDDD......",
+        ".....DBBBBD.....",
+        "....DBbbbBBD....",
+        "....DBbeobBD....",
+        "....DBbbbbeD....",
+        ".....DBbbbD.C...",
+        "....DBBBBBBDC...",
+        "...DBbbbbbbBHH..",
+        "..tDBbbbbbbBHH..",
+        ".ttDBbbbbbbBD...",
+        "tttDBBBBBBBBD...",
+        ".ttDBB.DD.BBD...",
+        "...DBD....DBD...",
+        "...DBD....DBD...",
+        "...DBD....DBD...",
+        "...DDD....DDD...",
+    };
+
+    static readonly string[] beaverWalk3 =
+    {
+        "......DDDD......",
+        ".....DBBBBD.....",
+        "....DBbbbBBD....",
+        "....DBbeobBD....",
+        "....DBbbbbeD....",
+        ".....DBbbbD.C...",
+        "....DBBBBBBDC...",
+        "...DBbbbbbbBHH..",
+        "..tDBbbbbbbBHH..",
+        ".ttDBbbbbbbBD...",
+        "tttDBBBBBBBBD...",
+        ".ttDBB.DD.BBD...",
+        "...DBD...DBD....",
+        "..DBD....DBBD...",
+        "..DD......DBBD..",
+        "..........DDD...",
+    };
+
+    static readonly string[] beaverWalk4 =
+    {
+        "......DDDD......",
+        ".....DBBBBD.....",
+        "....DBbbbBBD....",
+        "....DBbeobBD....",
+        "....DBbbbbeD....",
+        ".....DBbbbD.C...",
+        "....DBBBBBBDC...",
+        "...DBbbbbbbBHH..",
+        "..tDBbbbbbbBHH..",
+        ".ttDBbbbbbbBD...",
+        "tttDBBBBBBBBD...",
+        ".ttDBB.DD.BBD...",
+        "...DBD....DBD...",
+        "...DBD....DBD...",
+        "...DBD....DBD...",
+        "...DDD....DDD...",
+    };
+
+    // jump (ноги поджаты, дубина поднята)
+    static readonly string[] beaverJump =
+    {
+        "..........HH...",
+        "......DDDDHH...",
+        ".....DBBBBC....",
+        "....DBbbbBC....",
+        "....DBbeobBD...",
+        "....DBbbbbeD...",
+        ".....DBbbbD....",
+        "....DBBBBBBD...",
+        "...DBbbbbbbBD..",
+        "..tDBbbbbbbBD..",
+        ".ttDBbbbbbbBD..",
+        "tttDBBBBBBBBD..",
+        "..tDBBDDDDBBD..",
+        "...DBBD..DBBD..",
+        "...DBBD..DBBD..",
+        "...DDD....DDD..",
+    };
+
+    // attack кадр 1 (замах — дубина сзади/вверх)
+    static readonly string[] beaverAttack1 =
+    {
+        "...HH..DDDD.....",
+        "...HHCDBBBBD....",
+        "....CDBbbbBBD...",
+        "...C.DBbeobBD...",
+        "..C..DBbbbbeD...",
+        ".....DBbbbbBD...",
+        "....DBBBBBBBD...",
+        "...DBbbbbbbBD...",
+        "..tDBbbbbbbBD...",
+        ".ttDBbbbbbbBD...",
+        "tttDBBBBBBBBD...",
+        ".ttDBB.DD.BBD...",
+        "...DBD....DBD...",
+        "...DDD....DDD...",
+        "..DBBD....DBBD..",
+        "..DDDD....DDDD..",
+    };
+
+    // attack кадр 2 (удар — дубина вперёд)
+    static readonly string[] beaverAttack2 =
+    {
+        "......DDDD......",
+        ".....DBBBBD....H",
+        "....DBbbbBBD..HH",
+        "....DBbeobBD.CC.",
+        "....DBbbbbeDCC..",
+        ".....DBbbbBC....",
+        "....DBBBBBBD....",
+        "...DBbbbbbbBD...",
+        "..tDBbbbbbbBD...",
+        ".ttDBbbbbbbBD...",
+        "tttDBBBBBBBBD...",
+        ".ttDBB.DD.BBD...",
+        "...DBD....DBD...",
+        "...DDD....DDD...",
+        "..DBBD....DBBD..",
+        "..DDDD....DDDD..",
+    };
+
+    // ================== ВРАГ (жук, 14x14, смотрит вправо) ==================
+
+    static readonly string[] bugWalk1 =
+    {
+        "..............",
+        "...rr....rr...",
+        "....r....r....",
+        "...rRRRRRRr...",
+        "..rRRyRRyRRr..",
+        ".rRRRRRRRRRRr.",
+        ".rRyRReeRyRr..",
+        ".rRRRRewRRRr..",
+        ".rRRyRRRRyRr..",
+        "..rRRRRRRRr...",
+        "..drrrrrrrd...",
+        ".d.d.d..d.d.d.",
+        "d...........d.",
+        "..............",
+    };
+
+    static readonly string[] bugWalk2 =
+    {
+        "..............",
+        "..rr......rr..",
+        "...r......r...",
+        "...rRRRRRRr...",
+        "..rRRyRRyRRr..",
+        ".rRRRRRRRRRRr.",
+        ".rRyRReeRyRr..",
+        ".rRRRRewRRRr..",
+        ".rRRyRRRRyRr..",
+        "..rRRRRRRRr...",
+        "..drrrrrrrd...",
+        "..d..d.dd..d..",
+        ".d..d....d..d.",
+        "..............",
+    };
+
+    static readonly string[] bugWalk3 =
+    {
+        "..............",
+        "....rr..rr....",
+        ".....r..r.....",
+        "...rRRRRRRr...",
+        "..rRRyRRyRRr..",
+        ".rRRRRRRRRRRr.",
+        ".rRyRReeRyRr..",
+        ".rRRRRewRRRr..",
+        ".rRRyRRRRyRr..",
+        "..rRRRRRRRr...",
+        "..drrrrrrrd...",
+        "...d.dd.d.d...",
+        "..d.......d...",
+        "..............",
+    };
+
+    // ================== МОНЕТА (10x10, вращение) ==================
+
+    static readonly string[] coinSpin1 =
+    {
+        "...oooo...",
+        "..oYYYYo..",
+        ".oYYwYYYo.",
+        ".oYwYYYYo.",
+        ".oYYYYYYo.",
+        ".oYYYYYYo.",
+        ".oYYYYYYo.",
+        ".oYYYYYYo.",
+        "..oYYYYo..",
+        "...oooo...",
+    };
+
+    static readonly string[] coinSpin2 =
+    {
+        "....oo....",
+        "...oYYo...",
+        "...oYYo...",
+        "..oYwYYo..",
+        "..oYwYYo..",
+        "..oYYYYo..",
+        "..oYYYYo..",
+        "...oYYo...",
+        "...oYYo...",
+        "....oo....",
+    };
+
+    static readonly string[] coinSpin3 =
+    {
+        "....oo....",
+        "....oo....",
+        "....oo....",
+        "...oYo....",
+        "...oYo....",
+        "...oYo....",
+        "...oYo....",
+        "....oo....",
+        "....oo....",
+        "....oo....",
+    };
+
+    static readonly string[] coinSpin4 =
+    {
+        "....oo....",
+        "...oYYo...",
+        "...oYYo...",
+        "..oYYwYo..",
+        "..oYYwYo..",
+        "..oYYYYo..",
+        "..oYYYYo..",
+        "...oYYo...",
+        "...oYYo...",
+        "....oo....",
+    };
+
+    // ================== ТАЙЛЫ ==================
+
+    // Земля: трава сверху + земля с крапинками (16x16).
+    // Слои горизонтальные, при растяжении по X не разваливается.
+    static readonly string[] groundTile =
+    {
+        "gGgggGgggGgggGgg",
+        "GgggGgggGgggGggg",
+        "EEEEEEEEEEEEEEEE",
+        "EEdEEEEEdEEEEEEE",
+        "EEEEEEEEEEEEEdEE",
+        "EeEEEEdEEEEEEEEE",
+        "EEEEEEEEEEEdEEEE",
+        "EEEdEEEEEEEEEEEE",
+        "EEEEEEEEeEEEEEdE",
+        "EdEEEEEEEEEEEEEE",
+        "EEEEEEEdEEEEEEEE",
+        "EEEeEEEEEEEEdEEE",
+        "EEEEEEEEEdEEEEEE",
+        "EeEEEEEEEEEEEEdE",
+        "EEEEEdEEEEEEEEEE",
+        "EEEEEEEEEEeEEEEE",
+    };
+
+    // Платформа: дерево (16x16), горизонтальные доски.
+    static readonly string[] platformTile =
+    {
+        "TTTTTTTTTTTTTTTT",
+        "WWWWWWWWWWWWWWWW",
+        "WWlWWWWWWlWWWWWW",
+        "wwwwwwwwwwwwwwww",
+        "WWWWWWlWWWWWWlWW",
+        "WlWWWWWWWWlWWWWW",
+        "wwwwwwwwwwwwwwww",
+        "WWWWlWWWWWWWWlWW",
+        "WWWWWWWWlWWWWWWW",
+        "wwwwwwwwwwwwwwww",
+        "WlWWWWWWWWWWlWWW",
+        "WWWWWlWWWWWWWWWW",
+        "wwwwwwwwwwwwwwww",
+        "WWWWWWWlWWWWWWWW",
+        "WWlWWWWWWWWlWWWW",
+        "wwwwwwwwwwwwwwww",
+    };
+
+    // ================== ФОН: ОБЛАКА И ХОЛМЫ ==================
+
+    static readonly string[] cloudArt =
+    {
+        "..........WWWW..........",
+        ".......WWWWWWWWWW.......",
+        "....WWWWWWWWWWWWWWWW....",
+        "..WWWWWWWWWWWWWWWWWWWW..",
+        ".WWWWWWWWWWWWWWWWWWWWWW.",
+        "WWWWWWWWWWWWWWWWWWWWWWWW",
+        "WWWWWWWWWWWWWWWWWWWWWWWW",
+        ".wWWWWWWWWWWWWWWWWWWWWw.",
+        "...wwWWWWWWWWWWWWWWww...",
+    };
+
+    static readonly string[] hillArt =
+    {
+        "...........gggg.............",
+        "........ggggggggggg.........",
+        "......ggggggggggggggg.......",
+        "....ggggggggggggggggggg.....",
+        "...gggggggggggggggggggggg...",
+        "..gggggggGGggggggGGgggggggg.",
+        ".gggggggggGGggggggGGggggggg.",
+        "gggggggggggggggggggggggggggg",
+        "gggggggggggggggggggggggggggg",
+    };
+
+    // ================== МЕТОДЫ-ПОСТАВЩИКИ КАДРОВ ==================
+    // Кадры строятся лениво и кэшируются в PixelArt по ключу, так что
+    // массивы можно запрашивать каждый кадр — перегенерации не будет.
+
+    static Sprite B(string key, string[] rows) => PixelArt.Make(key, rows, beaverPalette);
+
+    public static Sprite[] BeaverIdle()
+        => new[] { B("beaver_idle1", beaverIdle1), B("beaver_idle2", beaverIdle2) };
+
+    public static Sprite[] BeaverWalk()
+        => new[]
+        {
+            B("beaver_walk1", beaverWalk1),
+            B("beaver_walk2", beaverWalk2),
+            B("beaver_walk3", beaverWalk3),
+            B("beaver_walk4", beaverWalk4),
+        };
+
+    public static Sprite[] BeaverJump()
+        => new[] { B("beaver_jump", beaverJump) };
+
+    public static Sprite[] BeaverAttack()
+        => new[] { B("beaver_attack1", beaverAttack1), B("beaver_attack2", beaverAttack2) };
+
+    public static Sprite[] EnemyWalk()
+        => new[]
+        {
+            PixelArt.Make("bug_walk1", bugWalk1, bugPalette),
+            PixelArt.Make("bug_walk2", bugWalk2, bugPalette),
+            PixelArt.Make("bug_walk3", bugWalk3, bugPalette),
+            PixelArt.Make("bug_walk2b", bugWalk2, bugPalette),
+        };
+
+    public static Sprite[] CoinSpin()
+        => new[]
+        {
+            PixelArt.Make("coin1", coinSpin1, coinPalette),
+            PixelArt.Make("coin2", coinSpin2, coinPalette),
+            PixelArt.Make("coin3", coinSpin3, coinPalette),
+            PixelArt.Make("coin4", coinSpin4, coinPalette),
+        };
+
+    public static Sprite GroundTile() => PixelArt.Make("ground_tile", groundTile, groundPalette);
+    public static Sprite PlatformTile() => PixelArt.Make("platform_tile", platformTile, platformPalette);
+
+    public static Sprite Cloud() => PixelArt.Make("cloud", cloudArt, cloudPalette);
+    public static Sprite Hill() => PixelArt.Make("hill", hillArt, hillPalette);
+
+    // Первый кадр набора (для статичной установки спрайта до старта аниматора).
+    public static Sprite First(Sprite[] frames) => (frames != null && frames.Length > 0) ? frames[0] : null;
+}

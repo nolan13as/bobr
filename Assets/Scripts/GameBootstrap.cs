@@ -21,6 +21,9 @@ public class GameBootstrap : MonoBehaviour
 
         EnsureCamera();
 
+        // Дальний фон (облака, холмы) — рисуется позади всего
+        CreateBackground();
+
         // Земля с двумя ямами (центр X, центр Y, ширина)
         CreateGround(-1f, -3f, 14f);   // сегмент 1:  -8 .. 6
         CreateGround(15.5f, -3f, 13f); // сегмент 2:   9 .. 22  (яма 6..9)
@@ -89,6 +92,18 @@ public class GameBootstrap : MonoBehaviour
         return go;
     }
 
+    // Тот же механизм (localScale = (w,h)), но вместо цветного квадрата —
+    // готовый пиксель-арт спрайт. w,h не трогаем, чтобы не поехали коллайдеры.
+    static GameObject MakeSquare(string name, float x, float y, float w, float h, Sprite sprite)
+    {
+        var go = new GameObject(name);
+        go.transform.position = new Vector3(x, y, 0f);
+        go.transform.localScale = new Vector3(w, h, 1f);
+        var sr = go.AddComponent<SpriteRenderer>();
+        sr.sprite = sprite != null ? sprite : SpriteUtil.MakeSprite(Color.magenta);
+        return go;
+    }
+
     void EnsureCamera()
     {
         Camera cam = Camera.main;
@@ -106,22 +121,24 @@ public class GameBootstrap : MonoBehaviour
 
     void CreateGround(float x, float y, float w)
     {
-        var go = MakeSquare("Ground", x, y, w, 1f, new Color(0.35f, 0.25f, 0.15f));
+        var go = MakeSquare("Ground", x, y, w, 1f, GameArt.GroundTile());
         go.AddComponent<BoxCollider2D>();
     }
 
     void CreatePlatform(float x, float y, float w)
     {
-        var go = MakeSquare("Platform", x, y, w, 0.5f, new Color(0.4f, 0.3f, 0.2f));
+        var go = MakeSquare("Platform", x, y, w, 0.5f, GameArt.PlatformTile());
         go.AddComponent<BoxCollider2D>();
     }
 
     GameObject CreatePlayer(float x, float y)
     {
-        var go = MakeSquare("Bobr", x, y, 0.8f, 1.1f, new Color(0.55f, 0.35f, 0.2f));
+        var frames = GameArt.BeaverIdle();
+        var go = MakeSquare("Bobr", x, y, 0.8f, 1.1f, GameArt.First(frames));
         var rb = go.AddComponent<Rigidbody2D>();
         rb.freezeRotation = true;
         go.AddComponent<BoxCollider2D>();
+        go.AddComponent<SpriteAnimator>();
         go.AddComponent<PlayerController>();
         return go;
     }
@@ -129,9 +146,11 @@ public class GameBootstrap : MonoBehaviour
     // patrolMin/patrolMax — границы патруля по X. Если max <= min — враг стоит.
     void CreateEnemy(float x, float y, float patrolMin = 0f, float patrolMax = 0f)
     {
-        var go = MakeSquare("Enemy", x, y, 0.7f, 0.7f, new Color(0.8f, 0.2f, 0.2f));
+        var frames = GameArt.EnemyWalk();
+        var go = MakeSquare("Enemy", x, y, 0.7f, 0.7f, GameArt.First(frames));
         var c = go.AddComponent<BoxCollider2D>();
         c.isTrigger = true;
+        go.AddComponent<SpriteAnimator>();
         var e = go.AddComponent<Enemy>();
         e.patrolMin = patrolMin;
         e.patrolMax = patrolMax;
@@ -139,9 +158,11 @@ public class GameBootstrap : MonoBehaviour
 
     int CreateCoin(float x, float y)
     {
-        var go = MakeSquare("Coin", x, y, 0.4f, 0.4f, new Color(1f, 0.85f, 0.1f));
+        var frames = GameArt.CoinSpin();
+        var go = MakeSquare("Coin", x, y, 0.4f, 0.4f, GameArt.First(frames));
         var c = go.AddComponent<BoxCollider2D>();
         c.isTrigger = true;
+        go.AddComponent<SpriteAnimator>();
         go.AddComponent<Coin>();
         return 1;
     }
@@ -152,5 +173,39 @@ public class GameBootstrap : MonoBehaviour
         var c = go.AddComponent<BoxCollider2D>();
         c.isTrigger = true;
         go.AddComponent<Finish>();
+    }
+
+    // Дальний фон: облака и холмы. sortingOrder ниже всех, без коллайдеров.
+    void CreateCloud(float x, float y, float scale)
+    {
+        var go = MakeSquare("Cloud", x, y, scale, scale * 0.4f, GameArt.Cloud());
+        var sr = go.GetComponent<SpriteRenderer>();
+        sr.sortingOrder = -20;
+        sr.color = new Color(1f, 1f, 1f, 0.9f);
+    }
+
+    void CreateHill(float x, float y, float scale)
+    {
+        var go = MakeSquare("Hill", x, y, scale, scale * 0.5f, GameArt.Hill());
+        var sr = go.GetComponent<SpriteRenderer>();
+        sr.sortingOrder = -30;
+        sr.color = new Color(1f, 1f, 1f, 0.85f);
+    }
+
+    void CreateBackground()
+    {
+        // Холмы по всей длине уровня, низко у горизонта.
+        CreateHill(-4f, -2.5f, 14f);
+        CreateHill(12f, -2.8f, 16f);
+        CreateHill(28f, -2.5f, 16f);
+        CreateHill(42f, -2.8f, 14f);
+
+        // Облака высоко на фоне.
+        CreateCloud(-5f, 4f, 5f);
+        CreateCloud(6f, 5.2f, 4f);
+        CreateCloud(16f, 3.8f, 6f);
+        CreateCloud(27f, 5f, 5f);
+        CreateCloud(38f, 4.2f, 5f);
+        CreateCloud(46f, 5.3f, 4f);
     }
 }
