@@ -77,6 +77,45 @@ public static class GameArt
         { 'r', new Color(0.70f, 0.18f, 0.06f) }, // тёмный ореол/контур
     };
 
+    // Вода (биом «Река»): полупрозрачная голубая толща с бликами.
+    // Альфа задаётся прямо в палитре (~0.5), чтобы сквозь воду было видно путь.
+    static readonly Dictionary<char, Color> waterPalette = new Dictionary<char, Color>
+    {
+        { 'W', new Color(0.35f, 0.62f, 0.95f, 0.50f) }, // основная голубая вода
+        { 'w', new Color(0.25f, 0.50f, 0.85f, 0.50f) }, // тень воды (темнее)
+        { 'l', new Color(0.70f, 0.88f, 1.00f, 0.55f) }, // блик на поверхности
+        { 'S', new Color(0.85f, 0.95f, 1.00f, 0.60f) }, // пена у поверхности
+    };
+
+    // Ядовитая топь (биом «Болото»): смертельная зелёная жижа с пузырями.
+    static readonly Dictionary<char, Color> poisonPalette = new Dictionary<char, Color>
+    {
+        { 'P', new Color(0.35f, 0.62f, 0.18f) }, // ядовито-зелёная жижа
+        { 'p', new Color(0.26f, 0.48f, 0.12f) }, // тёмная жижа
+        { 'q', new Color(0.18f, 0.34f, 0.08f) }, // самая тёмная база
+        { 'o', new Color(0.60f, 0.82f, 0.30f) }, // пузыри (светлые)
+        { 'x', new Color(0.80f, 0.95f, 0.45f) }, // блик пузыря/токсичный свет
+    };
+
+    // Пикап «Бобр-Субмарина»: голубая капля-маска с иллюминатором.
+    static readonly Dictionary<char, Color> powerupSubPalette = new Dictionary<char, Color>
+    {
+        { 'B', new Color(0.25f, 0.55f, 0.95f) }, // корпус субмарины (голубой)
+        { 'b', new Color(0.15f, 0.40f, 0.80f) }, // тёмный корпус/контур
+        { 'g', new Color(0.75f, 0.92f, 1.00f) }, // стекло иллюминатора
+        { 'w', new Color(1.00f, 1.00f, 1.00f) }, // блик
+        { 'c', new Color(0.60f, 0.85f, 1.00f) }, // светлый ореол/пузыри
+    };
+
+    // Пикап «Бобр-Прыгун»: зелёная пружина/пружинистый хвост.
+    static readonly Dictionary<char, Color> powerupJumpPalette = new Dictionary<char, Color>
+    {
+        { 'G', new Color(0.30f, 0.80f, 0.35f) }, // зелёная пружина
+        { 'g', new Color(0.20f, 0.60f, 0.25f) }, // тёмно-зелёный контур
+        { 'y', new Color(0.80f, 1.00f, 0.45f) }, // блик/светлый верх
+        { 'd', new Color(0.14f, 0.40f, 0.16f) }, // база/опора пружины
+    };
+
     // Облако / холм (фон)
     static readonly Dictionary<char, Color> cloudPalette = new Dictionary<char, Color>
     {
@@ -458,6 +497,93 @@ public static class GameArt
         "dDDDdDDDdDDDdDDd",
     };
 
+    // Вода (16x16): толща с бликами у поверхности. Горизонтально тайлится,
+    // при растяжении по X/Y слои не разваливаются (верх — пена/блики).
+    static readonly string[] waterTile =
+    {
+        "SlSSlSSSlSSlSSSl",
+        "lWWlWWWlWWWlWWWW",
+        "WWWWWWWWWWWWWWWW",
+        "WWWWlWWWWWWlWWWW",
+        "WWWWWWWWWWWWWWWW",
+        "WWwWWWWWWwWWWWWW",
+        "WWWWWWWWWWWWWlWW",
+        "WwWWWWWwWWWWWWWW",
+        "WWWWWWWWWWWWWWWW",
+        "WWWWwWWWWWWWwWWW",
+        "WWWWWWWWWWWWWWWW",
+        "WwWWWWWWWwWWWWWW",
+        "WWWWWWWWWWWWWWWW",
+        "wWWWWwWWWWWwWWWW",
+        "WWWWWWWWWWWWWWWW",
+        "wwWwwwWwwwWwwwWw",
+    };
+
+    // Ядовитая топь (16x16): зелёная жижа с пузырями. Как шипы — смертельна.
+    static readonly string[] poisonTile =
+    {
+        "PoPPPoPPPPoPPPPo",
+        "PPPPPPPxPPPPPPPP",
+        "PPPxoPPPPPoxPPPP",
+        "PPPPPPPPPPPPPoPP",
+        "PoPPPPPPoPPPPPPP",
+        "PPPPPxPPPPPPPPPP",
+        "pPPPPPPPPPPoPPPp",
+        "ppPPPPoPPPPPPPpp",
+        "pppppppppppppppp",
+        "qppqppqppqppqppq",
+        "qqqqqqqqqqqqqqqq",
+        "qqqqqqqqqqqqqqqq",
+        "qqqqqqqqqqqqqqqq",
+        "qqqqqqqqqqqqqqqq",
+        "qqqqqqqqqqqqqqqq",
+        "qqqqqqqqqqqqqqqq",
+    };
+
+    // ================== ПИКАП «БОБР-СУБМАРИНА» (16x16) ==================
+    // Голубая субмарина-капля с круглым иллюминатором и пузырями.
+    static readonly string[] powerupSub =
+    {
+        ".....cc..cc.....",
+        "....c......c....",
+        "...bbbbbbbbbb...",
+        "..bBBBBBBBBBBb..",
+        ".bBBBggggggBBBb.",
+        ".bBBgggwggggBBb.",
+        "bBBBggwgggggBBBb",
+        "bBBBgggggggggBBb",
+        "bBBBggggggggBBBb",
+        "bBBBBgggggggBBBb",
+        ".bBBBBggggBBBBb.",
+        ".bBBBBBBBBBBBBb.",
+        "..bBBBBBBBBBBb..",
+        "...bbbbbbbbbb...",
+        "....c......c....",
+        ".....cc..cc.....",
+    };
+
+    // ================== ПИКАП «БОБР-ПРЫГУН» (16x16) ==================
+    // Зелёная пружина (пружинистый хвост) с опорой и бликом.
+    static readonly string[] powerupJump =
+    {
+        "....yyyyyyyy....",
+        "...ygGGGGGGgy...",
+        "..gGGGGGGGGGGg..",
+        "..gGGGGGGGGGGg..",
+        "...ggGGGGGGgg...",
+        ".....gGGGGg.....",
+        "....gGGGGGGg....",
+        "...gGGGGGGGGg...",
+        "...ggGGGGGGgg...",
+        ".....gGGGGg.....",
+        "....gGGGGGGg....",
+        "...gGGGGGGGGg...",
+        "..gGGGGGGGGGGg..",
+        "..dddddddddddd..",
+        ".dddddddddddddd.",
+        "dddddddddddddddd",
+    };
+
     // ================== ПИКАП «БОБР-ТАРАН» (16x16) ==================
     // Узнаваемый значок: золотой кулак-дубина в красновато-золотом ореоле.
     static readonly string[] powerupTaran =
@@ -555,9 +681,23 @@ public static class GameArt
 
     public static Sprite SpikeTile() => PixelArt.Make("spike_tile", spikeTile, spikePalette);
 
+    // Тайл воды (биом «Река»).
+    public static Sprite WaterTile() => PixelArt.Make("water_tile", waterTile, waterPalette);
+
+    // Тайл ядовитой топи (биом «Болото»).
+    public static Sprite PoisonTile() => PixelArt.Make("poison_tile", poisonTile, poisonPalette);
+
     // Пикап формы «Бобр-Таран» (один кадр; пульсация делается аниматором/скейлом).
     public static Sprite[] PowerupTaran()
         => new[] { PixelArt.Make("powerup_taran", powerupTaran, powerupTaranPalette) };
+
+    // Пикап формы «Бобр-Субмарина».
+    public static Sprite[] PowerupSubmarine()
+        => new[] { PixelArt.Make("powerup_sub", powerupSub, powerupSubPalette) };
+
+    // Пикап формы «Бобр-Прыгун».
+    public static Sprite[] PowerupJumper()
+        => new[] { PixelArt.Make("powerup_jump", powerupJump, powerupJumpPalette) };
 
     public static Sprite Cloud() => PixelArt.Make("cloud", cloudArt, cloudPalette);
     public static Sprite Hill() => PixelArt.Make("hill", hillArt, hillPalette);

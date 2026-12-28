@@ -62,17 +62,49 @@ public struct CoinData
     }
 }
 
-// Опасность-шипы: центр (x,y) и ширина w (сколько тайлов шипов в ряд).
+// Тип опасного тайла: шипы (Лес) или ядовитая топь (Болото).
+// Поведение одинаковое (смерть при касании), различается только спрайт.
+public enum HazardKind
+{
+    Spikes, // стальные шипы (биом «Лес»)
+    Poison, // ядовитая жижа (биом «Болото»)
+}
+
+// Опасность: центр (x,y), ширина w (сколько тайлов в ряд) и тип (шипы/яд).
+// Конструктор с одним параметром width оставляет тип Spikes — старые уровни
+// (Лес 1–3) продолжают работать без изменений.
 [System.Serializable]
 public struct HazardData
 {
     public float x;
     public float y;
     public float width;
+    public HazardKind kind;
 
     public HazardData(float x, float y, float width)
     {
-        this.x = x; this.y = y; this.width = width;
+        this.x = x; this.y = y; this.width = width; this.kind = HazardKind.Spikes;
+    }
+
+    public HazardData(float x, float y, float width, HazardKind kind)
+    {
+        this.x = x; this.y = y; this.width = width; this.kind = kind;
+    }
+}
+
+// Зона воды (биом «Река»): центр (x,y) и габариты (width,height).
+// Строится как полупрозрачный голубой триггер с компонентом Water.
+[System.Serializable]
+public struct WaterData
+{
+    public float x;
+    public float y;
+    public float width;
+    public float height;
+
+    public WaterData(float x, float y, float width, float height)
+    {
+        this.x = x; this.y = y; this.width = width; this.height = height;
     }
 }
 
@@ -124,6 +156,7 @@ public class LevelData
     public EnemyData[] enemies = new EnemyData[0];
     public CoinData[] coins = new CoinData[0];
     public HazardData[] hazards = new HazardData[0];
+    public WaterData[] waters = new WaterData[0];
     public PowerupData[] powerups = new PowerupData[0];
     public FinishData finish;
 }

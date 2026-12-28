@@ -91,10 +91,15 @@ public class GameBootstrap : MonoBehaviour
             foreach (var p in data.platforms)
                 CreatePlatform(p.x, p.y, p.width);
 
-        // Шипы (опасность)
+        // Шипы / ядовитая топь (опасность) — тип задаётся в данных.
         if (data.hazards != null)
             foreach (var hz in data.hazards)
-                CreateHazard(hz.x, hz.y, hz.width);
+                CreateHazard(hz.x, hz.y, hz.width, hz.kind);
+
+        // Водные зоны (биом «Река»)
+        if (data.waters != null)
+            foreach (var w in data.waters)
+                CreateWater(w.x, w.y, w.width, w.height);
 
         // Враги
         if (data.enemies != null)
@@ -228,6 +233,10 @@ public class GameBootstrap : MonoBehaviour
         {
             case BeaverForm.Taran:
                 return GameArt.PowerupTaran();
+            case BeaverForm.Submarine:
+                return GameArt.PowerupSubmarine();
+            case BeaverForm.Jumper:
+                return GameArt.PowerupJumper();
             default:
                 // Для ещё не нарисованных форм — узнаваемый значок тарана как плейсхолдер.
                 return GameArt.PowerupTaran();
@@ -242,14 +251,29 @@ public class GameBootstrap : MonoBehaviour
         go.AddComponent<Finish>();
     }
 
-    // Шипы: полоса зубьев на земле. Триггер-коллайдер, маркер Hazard.
-    // Высоту делаем небольшой (0.5), чтобы зубья торчали из земли, не из воздуха.
-    void CreateHazard(float x, float y, float w)
+    // Опасность: полоса на земле. Триггер-коллайдер, маркер Hazard.
+    // Спрайт зависит от типа: шипы (Лес) или ядовитая топь (Болото).
+    // Высоту делаем небольшой (0.5), чтобы опасность торчала из земли.
+    void CreateHazard(float x, float y, float w, HazardKind kind)
     {
-        var go = MakeSquare("Hazard", x, y, w, 0.5f, GameArt.SpikeTile());
+        Sprite sprite = kind == HazardKind.Poison ? GameArt.PoisonTile() : GameArt.SpikeTile();
+        var go = MakeSquare("Hazard", x, y, w, 0.5f, sprite);
         var c = go.AddComponent<BoxCollider2D>();
         c.isTrigger = true;
         go.AddComponent<Hazard>();
+    }
+
+    // Водная зона (биом «Река»): полупрозрачный голубой триггер с Water.
+    // sortingOrder между фоном (−20..−30) и игроком (0) — вода поверх фона,
+    // но не закрывает бобра/монеты. Коллайдер-триггер: игрок проходит сквозь.
+    void CreateWater(float x, float y, float w, float h)
+    {
+        var go = MakeSquare("Water", x, y, w, h, GameArt.WaterTile());
+        var sr = go.GetComponent<SpriteRenderer>();
+        sr.sortingOrder = -5; // выше холмов/облаков, ниже игрока и предметов
+        var c = go.AddComponent<BoxCollider2D>();
+        c.isTrigger = true;
+        go.AddComponent<Water>();
     }
 
     // Дальний фон: облака и холмы. sortingOrder ниже всех, без коллайдеров.

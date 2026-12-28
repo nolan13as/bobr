@@ -24,11 +24,33 @@ public class PlayerController : MonoBehaviour
     public float dashTime = 0.25f;       // длительность рывка
     public float dashCooldown = 0.35f;   // пауза между рывками
 
+    [Header("Форма «Бобр-Субмарина» (биом Река)")]
+    public float submarineDuration = 15f;  // длинная форма — нужна на весь водный участок
+    public float waterGravityScale = 0.3f; // пониженная гравитация в воде под Субмариной
+    public float swimSpeed = 4.5f;         // вертикальная скорость плавания
+    public float drownTime = 1.2f;         // сколько держится без Субмарины, прежде чем утонуть
+
+    [Header("Форма «Бобр-Прыгун» (биом Болото)")]
+    public float jumperDuration = 20f;     // длинная форма — на весь болотный участок
+
+    // Базовая гравитация вне воды (эталон для восстановления).
+    const float NormalGravity = 3f;
+
     Rigidbody2D rb;
     BoxCollider2D col;
     Vector3 startPos;
     int facing = 1;
     bool grounded;
+
+    // --- Вода (биом «Река») ---
+    // Счётчик перекрывающихся водных зон: >0 — бобёр в воде.
+    // Считаем через OnTriggerEnter2D/OnTriggerExit2D по компоненту Water.
+    int inWaterCount;
+    bool InWater { get { return inWaterCount > 0; } }
+    float drownTimer; // накопленное время под водой без Субмарины
+
+    // --- Двойной прыжок (форма «Прыгун») ---
+    int jumpsLeft; // осталось прыжков до касания земли
 
     // --- Каркас форм ---
     // Текущая форма и остаток её таймера доступны снаружи (HUD читает это).
@@ -50,8 +72,9 @@ public class PlayerController : MonoBehaviour
         rb = GetComponent<Rigidbody2D>();
         col = GetComponent<BoxCollider2D>();
         rb.freezeRotation = true;
-        rb.gravityScale = 3f;
+        rb.gravityScale = NormalGravity;
         startPos = transform.position;
+        jumpsLeft = MaxJumps();
 
         anim = GetComponent<SpriteAnimator>();
         idleFrames = GameArt.BeaverIdle();
@@ -72,6 +95,10 @@ public class PlayerController : MonoBehaviour
         // Таймеры форм и способностей (Playing → timeScale=1, deltaTime идёт).
         UpdateFormTimers();
 
+        // Режим воды/гравитации пересчитываем каждый кадр (вход/выход из воды,
+        // смена формы). Здесь же обрабатываем утопление без Субмарины.
+        UpdateWater();
+
         // Пока идёт рывок-таран — движением/прыжком не управляем:
         // скорость жёстко задаётся по facing, бобёр летит вперёд.
         if (IsDashing)
@@ -83,7 +110,7 @@ public class PlayerController : MonoBehaviour
             return;
         }
 
-        // Движение
+        // Движение по горизонтали
         float h = Input.GetAxisRaw("Horizontal");
         if (Mathf.Abs(h) > 0.01f) facing = h > 0 ? 1 : -1;
         rb.linearVelocity = new Vector2(h * moveSpeed, rb.linearVelocity.y);
@@ -96,11 +123,33 @@ public class PlayerController : MonoBehaviour
         }
 
         grounded = IsGrounded();
+        // На земле запас прыжков восстанавливается (двойной прыжок у Прыгуна).
+        if (grounded && rb.linearVelocity.y <= 0.01f)
+            jumpsLeft = MaxJumps();
 
-        // Прыжок
-        if (grounded && (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.W)))
+        bool jumpPressed = Input.GetKeyDown(KeyCode.Space) ||
+                           Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.W);
+
+        // ПЛАВАНИЕ в воде под Субмариной: вместо прыжка — вертикальное управление.
+        // Вверх (W/Пробел/↑) всплываем, вниз (S/↓) погружаемся; иначе медленно
+        // зависаем (гравитация уже понижена в UpdateWater).
+        if (InWater && CurrentForm == BeaverForm.Submarine)
+        {
+            float v = 0f;
+            if (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow) || Input.GetKey(KeyCode.Space))
+                v = swimSpeed;
+            else if (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow))
+                v = -swimSpeed;
+
+            if (Mathf.Abs(v) > 0.01f)
+                rb.linearVelocity = new Vector2(rb.linearVelocity.x, v);
+        }
+        // Прыжок (вне плавания). С земли — обычный прыжок; в воздухе — доп. прыжок,
+        // если он доступен (форма «Прыгун» даёт второй). Счётчик jumpsLeft.
+        else if (jumpPressed && jumpsLeft > 0)
         {
             rb.linearVelocity = new Vector2(rb.linearVelocity.x, jumpForce);
+            jumpsLeft--;
             Sfx.Jump();
         }
 
@@ -143,6 +192,49 @@ public class PlayerController : MonoBehaviour
         }
     }
 
+    // Сколько всего прыжков доступно от земли до земли.
+    // Прыгун — двойной прыжок (2), остальные формы — одинарный (1).
+    int MaxJumps()
+    {
+        return CurrentForm == BeaverForm.Jumper ? 2 : 1;
+    }
+
+    // --- Вода и утопление (биом «Река») ---
+
+    // Пересчёт поведения в воде КАЖДЫЙ кадр: гравитация и таймер утопления.
+    // Вызывается после таймеров форм и до управления движением.
+    void UpdateWater()
+    {
+        if (InWater)
+        {
+            if (CurrentForm == BeaverForm.Submarine)
+            {
+                // Субмарина: плавание — пониженная гравитация, таймер утопления сброшен.
+                rb.gravityScale = waterGravityScale;
+                drownTimer = 0f;
+            }
+            else
+            {
+                // Без Субмарины вода опасна: обычная гравитация (тонет вниз) +
+                // таймер утопления. По истечении — смерть (есть шанс выпрыгнуть).
+                rb.gravityScale = NormalGravity;
+                drownTimer += Time.deltaTime;
+                if (drownTimer >= drownTime)
+                {
+                    drownTimer = 0f;
+                    Die();
+                    return;
+                }
+            }
+        }
+        else
+        {
+            // Вне воды — всегда нормальная гравитация и обнулённый таймер.
+            rb.gravityScale = NormalGravity;
+            drownTimer = 0f;
+        }
+    }
+
     // --- Каркас форм: выдача/смена формы и визуал ---
 
     // Публичный вход: выдать бобру форму (вызывается из пикапа Powerup).
@@ -156,17 +248,26 @@ public class PlayerController : MonoBehaviour
         BeaverForm prev = CurrentForm;
         CurrentForm = form;
 
-        // Длительность формы (Normal — бессрочно; Таран — taranDuration).
+        // Длительность формы (Normal — бессрочно; остальные — свой таймер).
         switch (form)
         {
             case BeaverForm.Taran:
                 FormTimeLeft = taranDuration;
+                break;
+            case BeaverForm.Submarine:
+                FormTimeLeft = submarineDuration;
+                break;
+            case BeaverForm.Jumper:
+                FormTimeLeft = jumperDuration;
                 break;
             case BeaverForm.Normal:
             default:
                 FormTimeLeft = 0f;
                 break;
         }
+
+        // Смена формы сбрасывает запас прыжков под новую форму (у Прыгуна — 2).
+        jumpsLeft = MaxJumps();
 
         ApplyFormVisual(form);
 
@@ -186,6 +287,14 @@ public class PlayerController : MonoBehaviour
             case BeaverForm.Taran:
                 // красновато-золотой оттенок «раскалённого» бобра-тарана
                 sr.color = new Color(1f, 0.55f, 0.25f, 1f);
+                break;
+            case BeaverForm.Submarine:
+                // голубоватый оттенок «подводного» бобра-субмарины
+                sr.color = new Color(0.55f, 0.8f, 1f, 1f);
+                break;
+            case BeaverForm.Jumper:
+                // зеленоватый оттенок «пружинистого» бобра-прыгуна
+                sr.color = new Color(0.6f, 1f, 0.55f, 1f);
                 break;
             default:
                 sr.color = Color.white; // обычный вид
@@ -289,6 +398,11 @@ public class PlayerController : MonoBehaviour
     {
         if (GameManager.I != null && GameManager.I.State != GameState.Playing) return;
 
+        // Вход в водную зону — увеличиваем счётчик перекрытий (вода опасна/плавание
+        // решается в UpdateWater по форме). Зоны могут перекрываться, поэтому счётчик.
+        if (other.GetComponent<Water>() != null)
+            inWaterCount++;
+
         var eDash = other.GetComponent<Enemy>();
 
         // Во время рывка-тарана бобёр НЕУЯЗВИМ и УБИВАЕТ врагов касанием
@@ -330,14 +444,31 @@ public class PlayerController : MonoBehaviour
         }
     }
 
+    // Выход из водной зоны — уменьшаем счётчик (не ниже нуля на всякий случай).
+    void OnTriggerExit2D(Collider2D other)
+    {
+        if (other.GetComponent<Water>() != null)
+        {
+            inWaterCount--;
+            if (inWaterCount < 0) inWaterCount = 0;
+        }
+    }
+
     void Die()
     {
-        // Смерть сбрасывает форму и состояние рывка в базовое.
+        // Смерть сбрасывает форму и всё состояние (рывок, вода, гравитация,
+        // прыжки) в базовое, чтобы после респауна ничего не залипало.
         dashTimer = 0f;
         dashCdTimer = 0f;
         CurrentForm = BeaverForm.Normal;
         FormTimeLeft = 0f;
         ApplyFormVisual(BeaverForm.Normal);
+
+        // Сброс водного состояния и гравитации (респаун может быть вне воды).
+        inWaterCount = 0;
+        drownTimer = 0f;
+        rb.gravityScale = NormalGravity;
+        jumpsLeft = MaxJumps();
 
         // Death() вернёт true, если жизни кончились → GameOver, труп не респауним.
         if (GameManager.I != null && GameManager.I.Death()) return;
