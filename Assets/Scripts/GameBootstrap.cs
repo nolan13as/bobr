@@ -1,54 +1,64 @@
 using UnityEngine;
 
-// Строит всю игровую сцену кодом при запуске: земля, платформы, бобёр,
-// враги, камера-следование. Нужен ровно один объект с этим скриптом.
-//
-// Как использовать:
-//   1. В пустой сцене создай пустой GameObject (назови Bootstrap).
-//   2. Добавь на него этот скрипт (Add Component -> Game Bootstrap).
-//   3. Нажми Play.
-// Больше ничего настраивать не надо — графика плейсхолдерная (квадраты).
+// Строит первый уровень «Бобр Курва» кодом (в духе Felix the Cat, level 1):
+// земля с ямами, платформы-лесенка, враги, монетки, финиш.
+// Нужен ровно один пустой GameObject с этим скриптом. Нажми Play.
 public class GameBootstrap : MonoBehaviour
 {
     void Awake()
     {
+        var gm = new GameObject("GameManager").AddComponent<GameManager>();
+
         EnsureCamera();
 
-        // Земля и платформы: x, y, ширина, высота
-        CreateBlock("Ground",   0f, -3f, 60f, 1f, new Color(0.35f, 0.25f, 0.15f));
-        CreatePlatform(8f,  -1f, 3f);
-        CreatePlatform(14f,  1f, 3f);
-        CreatePlatform(20f, -0.5f, 4f);
+        // Земля с двумя ямами (центр X, центр Y, ширина)
+        CreateGround(-1f, -3f, 14f);   // сегмент 1:  -8 .. 6
+        CreateGround(15.5f, -3f, 13f); // сегмент 2:   9 .. 22  (яма 6..9)
+        CreateGround(33.5f, -3f, 17f); // сегмент 3:  25 .. 42  (яма 22..25)
 
-        GameObject player = CreatePlayer(-6f, 0f);
+        // Платформы-лесенка (x, y, ширина)
+        CreatePlatform(3f, -1f, 3f);
+        CreatePlatform(6.5f, 0.3f, 2f);   // помогает перепрыгнуть первую яму
+        CreatePlatform(13f, 1f, 3f);
+        CreatePlatform(18f, -0.5f, 4f);
+        CreatePlatform(23.5f, 0.3f, 2f);  // мостик над второй ямой
+        CreatePlatform(29f, 1f, 3f);
+        CreatePlatform(34f, 2.2f, 3f);
 
-        // Враги-плейсхолдеры (бей кнопкой X)
-        CreateEnemy(4f, -2f);
-        CreateEnemy(12f, -2f);
-        CreateEnemy(18f, 0f);
+        // Враги (ставим чуть над землёй/платформами)
+        CreateEnemy(2f, -2.2f);
+        CreateEnemy(12f, -2.2f);
+        CreateEnemy(18f, 0.1f);
+        CreateEnemy(28f, -2.2f);
+        CreateEnemy(34f, 3f);
 
+        // Монетки
+        int coins = 0;
+        coins += CreateCoin(3f, 0.2f);
+        coins += CreateCoin(6.5f, 1.3f);
+        coins += CreateCoin(13f, 2.2f);
+        coins += CreateCoin(18f, 0.8f);
+        coins += CreateCoin(23.5f, 1.3f);
+        coins += CreateCoin(29f, 2.2f);
+        coins += CreateCoin(38f, -2f);
+        gm.totalCoins = coins;
+
+        // Финиш в конце уровня
+        CreateFinish(40f, -1.5f);
+
+        var player = CreatePlayer(-6f, 0f);
         var follow = Camera.main.gameObject.AddComponent<CameraFollow>();
         follow.target = player.transform;
     }
 
-    // --- вспомогательные ---
-
-    static Sprite MakeSprite(Color c)
-    {
-        var tex = new Texture2D(1, 1);
-        tex.SetPixel(0, 0, c);
-        tex.filterMode = FilterMode.Point;
-        tex.Apply();
-        return Sprite.Create(tex, new Rect(0, 0, 1, 1), new Vector2(0.5f, 0.5f), 1f);
-    }
+    // --- строители ---
 
     static GameObject MakeSquare(string name, float x, float y, float w, float h, Color c)
     {
         var go = new GameObject(name);
         go.transform.position = new Vector3(x, y, 0f);
         go.transform.localScale = new Vector3(w, h, 1f);
-        var sr = go.AddComponent<SpriteRenderer>();
-        sr.sprite = MakeSprite(c);
+        go.AddComponent<SpriteRenderer>().sprite = SpriteUtil.MakeSprite(c);
         return go;
     }
 
@@ -67,16 +77,16 @@ public class GameBootstrap : MonoBehaviour
         cam.transform.position = new Vector3(0f, 0f, -10f);
     }
 
-    GameObject CreateBlock(string name, float x, float y, float w, float h, Color c)
+    void CreateGround(float x, float y, float w)
     {
-        var go = MakeSquare(name, x, y, w, h, c);
+        var go = MakeSquare("Ground", x, y, w, 1f, new Color(0.35f, 0.25f, 0.15f));
         go.AddComponent<BoxCollider2D>();
-        return go;
     }
 
     void CreatePlatform(float x, float y, float w)
     {
-        CreateBlock("Platform", x, y, w, 0.5f, new Color(0.4f, 0.3f, 0.2f));
+        var go = MakeSquare("Platform", x, y, w, 0.5f, new Color(0.4f, 0.3f, 0.2f));
+        go.AddComponent<BoxCollider2D>();
     }
 
     GameObject CreatePlayer(float x, float y)
@@ -92,7 +102,25 @@ public class GameBootstrap : MonoBehaviour
     void CreateEnemy(float x, float y)
     {
         var go = MakeSquare("Enemy", x, y, 0.7f, 0.7f, new Color(0.8f, 0.2f, 0.2f));
-        go.AddComponent<BoxCollider2D>();
+        var c = go.AddComponent<BoxCollider2D>();
+        c.isTrigger = true;
         go.AddComponent<Enemy>();
+    }
+
+    int CreateCoin(float x, float y)
+    {
+        var go = MakeSquare("Coin", x, y, 0.4f, 0.4f, new Color(1f, 0.85f, 0.1f));
+        var c = go.AddComponent<BoxCollider2D>();
+        c.isTrigger = true;
+        go.AddComponent<Coin>();
+        return 1;
+    }
+
+    void CreateFinish(float x, float y)
+    {
+        var go = MakeSquare("Finish", x, y, 0.3f, 3f, new Color(0.2f, 0.9f, 0.3f));
+        var c = go.AddComponent<BoxCollider2D>();
+        c.isTrigger = true;
+        go.AddComponent<Finish>();
     }
 }

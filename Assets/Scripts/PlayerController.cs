@@ -1,7 +1,7 @@
 using UnityEngine;
 
-// Бобёр: ходьба влево/вправо, прыжок, удар.
-// Ввод v0.1 — старый Input Manager (клавиатура), для проверки на ПК.
+// Бобёр: ходьба, прыжок, удар дубиной, прыжок на голову врагу (стомп),
+// смерть от падения в яму или от врага сбоку, респаун.
 // ← → / A D — движение, Пробел / ↑ — прыжок, X / Ctrl — удар.
 [RequireComponent(typeof(Rigidbody2D))]
 [RequireComponent(typeof(BoxCollider2D))]
@@ -11,13 +11,17 @@ public class PlayerController : MonoBehaviour
     public float moveSpeed = 6f;
     public float jumpForce = 12f;
 
-    [Header("Удар")]
+    [Header("Удар дубиной")]
     public float attackRange = 0.9f;
     public float attackRadius = 0.6f;
 
+    [Header("Прочее")]
+    public float killY = -10f;   // ниже этого — падение в яму
+
     Rigidbody2D rb;
     BoxCollider2D col;
-    int facing = 1;        // 1 — вправо, -1 — влево
+    Vector3 startPos;
+    int facing = 1;
     bool grounded;
 
     void Awake()
@@ -26,16 +30,23 @@ public class PlayerController : MonoBehaviour
         col = GetComponent<BoxCollider2D>();
         rb.freezeRotation = true;
         rb.gravityScale = 3f;
+        startPos = transform.position;
     }
 
     void Update()
     {
-        // Горизонтальное движение
+        // Уровень пройден — замираем
+        if (GameManager.I != null && GameManager.I.complete)
+        {
+            rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
+            return;
+        }
+
+        // Движение
         float h = Input.GetAxisRaw("Horizontal");
         if (Mathf.Abs(h) > 0.01f) facing = h > 0 ? 1 : -1;
         rb.linearVelocity = new Vector2(h * moveSpeed, rb.linearVelocity.y);
 
-        // Разворот спрайта по направлению
         if (Mathf.Abs(h) > 0.01f)
         {
             Vector3 s = transform.localScale;
@@ -47,26 +58,25 @@ public class PlayerController : MonoBehaviour
 
         // Прыжок
         if (grounded && (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.W)))
-        {
             rb.linearVelocity = new Vector2(rb.linearVelocity.x, jumpForce);
-        }
 
         // Удар
         if (Input.GetKeyDown(KeyCode.X) || Input.GetKeyDown(KeyCode.LeftControl))
-        {
             Attack();
-        }
+
+        // Падение в яму
+        if (transform.position.y < killY)
+            Die();
     }
 
     bool IsGrounded()
     {
-        // Коробка чуть ниже коллайдера; земля — любой коллайдер, кроме своего.
         Bounds b = col.bounds;
         Vector2 feet = new Vector2(b.center.x, b.min.y - 0.05f);
         Vector2 size = new Vector2(b.size.x * 0.9f, 0.1f);
         Collider2D[] hits = Physics2D.OverlapBoxAll(feet, size, 0f);
-        foreach (var h in hits)
-            if (h.gameObject != gameObject && !h.isTrigger)
+        foreach (var hh in hits)
+            if (hh.gameObject != gameObject && !hh.isTrigger)
                 return true;
         return false;
     }
@@ -74,15 +84,52 @@ public class PlayerController : MonoBehaviour
     void Attack()
     {
         Vector2 center = (Vector2)transform.position + Vector2.right * (facing * attackRange);
-        Collider2D[] hits = Physics2D.OverlapCircleAll(center, attackRadius);
-        foreach (var h in hits)
+
+        // визуал дубины — короткая вспышка перед бобром
+        var club = new GameObject("ClubHit");
+        club.transform.position = center;
+        club.transform.localScale = new Vector3(0.7f, 0.25f, 1f);
+        var sr = club.AddComponent<SpriteRenderer>();
+        sr.sprite = SpriteUtil.MakeSprite(new Color(0.5f, 0.35f, 0.15f));
+        sr.sortingOrder = 5;
+        Destroy(club, 0.12f);
+
+        foreach (var h in Physics2D.OverlapCircleAll(center, attackRadius))
         {
-            Enemy e = h.GetComponent<Enemy>();
+            var e = h.GetComponent<Enemy>();
             if (e != null) Destroy(e.gameObject);
         }
     }
 
-    // Отрисовка зоны удара в редакторе (для наглядности).
+    void OnTriggerEnter2D(Collider2D other)
+    {
+        if (GameManager.I != null && GameManager.I.complete) return;
+
+        var e = other.GetComponent<Enemy>();
+        if (e != null)
+        {
+            // Прыжок на голову — давим врага и отскакиваем
+            bool fromAbove = rb.linearVelocity.y < 0.1f &&
+                             transform.position.y > other.bounds.max.y - 0.25f;
+            if (fromAbove)
+            {
+                Destroy(e.gameObject);
+                rb.linearVelocity = new Vector2(rb.linearVelocity.x, jumpForce * 0.7f);
+            }
+            else
+            {
+                Die();
+            }
+        }
+    }
+
+    void Die()
+    {
+        if (GameManager.I != null) GameManager.I.Death();
+        transform.position = startPos;
+        rb.linearVelocity = Vector2.zero;
+    }
+
     void OnDrawGizmosSelected()
     {
         Gizmos.color = Color.red;
