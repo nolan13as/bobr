@@ -76,6 +76,20 @@ public struct HazardData
     }
 }
 
+// Пикап-трансформация: позиция (x,y) и выдаваемая форма.
+[System.Serializable]
+public struct PowerupData
+{
+    public float x;
+    public float y;
+    public BeaverForm form;
+
+    public PowerupData(float x, float y, BeaverForm form)
+    {
+        this.x = x; this.y = y; this.form = form;
+    }
+}
+
 // Финиш: позиция (x,y).
 [System.Serializable]
 public struct FinishData
@@ -110,5 +124,6 @@ public class LevelData
     public EnemyData[] enemies = new EnemyData[0];
     public CoinData[] coins = new CoinData[0];
     public HazardData[] hazards = new HazardData[0];
+    public PowerupData[] powerups = new PowerupData[0];
     public FinishData finish;
 }

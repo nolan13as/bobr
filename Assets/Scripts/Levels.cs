@@ -91,6 +91,12 @@ public static class Levels
         // На первом уровне шипов нет.
         d.hazards = new HazardData[0];
 
+        // Пикап «Бобр-Таран» на земле сегмента 1 (легко достижим в начале).
+        d.powerups = new[]
+        {
+            new PowerupData(1.5f, -2f, BeaverForm.Taran),
+        };
+
         d.finish = new FinishData(40f, -1.5f);
         return d;
     }
@@ -162,6 +168,12 @@ public static class Levels
             new HazardData(3f, -2.1f, 2f),   // сегмент 1 (-8..6): полоса 2..4, перепрыгивается
             new HazardData(20.5f, -2.1f, 2f),// сегмент 3 (17..24): полоса ~19.5..21.5 (или обойти верхом)
             new HazardData(33f, -2.1f, 3f),  // сегмент 4 (27..42.5): полоса ~31.5..34.5
+        };
+
+        // Пикап «Бобр-Таран»: на земле сегмента 1, до первой ямы/шипов.
+        d.powerups = new[]
+        {
+            new PowerupData(0.5f, -2f, BeaverForm.Taran),
         };
 
         d.finish = new FinishData(41f, -1.5f);
@@ -241,6 +253,13 @@ public static class Levels
             new HazardData(16f, -2.1f, 1.5f),// сегмент 3 (14..18): узкая полоса ~15.25..16.75 (или верхом)
             new HazardData(34f, -2.1f, 3f),  // сегмент 5 (29..45): полоса ~32.5..35.5
             new HazardData(40f, -2.1f, 2f),  // сегмент 5: полоса ~39..41 перед финишем
+        };
+
+        // Пикап «Бобр-Таран»: на земле у старта (до шипов -2..0), рывок помогает
+        // проламываться через плотные группы врагов на этом уровне.
+        d.powerups = new[]
+        {
+            new PowerupData(-6f, -2f, BeaverForm.Taran),
         };
 
         d.finish = new FinishData(44f, -1.5f);

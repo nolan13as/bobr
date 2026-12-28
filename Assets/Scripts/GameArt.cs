@@ -67,6 +67,16 @@ public static class GameArt
         { 'd', new Color(0.12f, 0.12f, 0.15f) }, // самая тёмная база
     };
 
+    // Пикап «Бобр-Таран»: золотой кулак-дубина в сиянии.
+    static readonly Dictionary<char, Color> powerupTaranPalette = new Dictionary<char, Color>
+    {
+        { 'Y', new Color(1.00f, 0.82f, 0.18f) }, // золото (кулак/дубина)
+        { 'o', new Color(0.78f, 0.54f, 0.08f) }, // тёмное золото/контур
+        { 'w', new Color(1.00f, 0.97f, 0.72f) }, // блик
+        { 'R', new Color(0.90f, 0.30f, 0.12f) }, // красновато-золотой ореол
+        { 'r', new Color(0.70f, 0.18f, 0.06f) }, // тёмный ореол/контур
+    };
+
     // Облако / холм (фон)
     static readonly Dictionary<char, Color> cloudPalette = new Dictionary<char, Color>
     {
@@ -448,6 +458,28 @@ public static class GameArt
         "dDDDdDDDdDDDdDDd",
     };
 
+    // ================== ПИКАП «БОБР-ТАРАН» (16x16) ==================
+    // Узнаваемый значок: золотой кулак-дубина в красновато-золотом ореоле.
+    static readonly string[] powerupTaran =
+    {
+        "......rRrR......",
+        "....rR....Rr....",
+        "...R..oooo..R...",
+        "..r..oYYYYo..r..",
+        ".R..oYwYYYYo..R.",
+        ".r..oYYYYYYo..r.",
+        "R..oYYYYYYYYo..R",
+        "R..oYYooYYYYo..R",
+        "R..oYYooYYYYo..R",
+        "R..oYYYYYYYYo..R",
+        ".r..oYYYYYYo..r.",
+        ".R..oYYYYYYo..R.",
+        "..r..oooooo..r..",
+        "...R........R...",
+        "....rR....Rr....",
+        "......rRrR......",
+    };
+
     // ================== ФОН: ОБЛАКА И ХОЛМЫ ==================
 
     static readonly string[] cloudArt =
@@ -522,6 +554,10 @@ public static class GameArt
     public static Sprite PlatformTile() => PixelArt.Make("platform_tile", platformTile, platformPalette);
 
     public static Sprite SpikeTile() => PixelArt.Make("spike_tile", spikeTile, spikePalette);
+
+    // Пикап формы «Бобр-Таран» (один кадр; пульсация делается аниматором/скейлом).
+    public static Sprite[] PowerupTaran()
+        => new[] { PixelArt.Make("powerup_taran", powerupTaran, powerupTaranPalette) };
 
     public static Sprite Cloud() => PixelArt.Make("cloud", cloudArt, cloudPalette);
     public static Sprite Hill() => PixelArt.Make("hill", hillArt, hillPalette);

@@ -18,11 +18,28 @@ public class PlayerController : MonoBehaviour
     [Header("Прочее")]
     public float killY = -10f;   // ниже этого — падение в яму
 
+    [Header("Форма «Бобр-Таран»")]
+    public float taranDuration = 10f;    // сколько секунд живёт форма Таран
+    public float dashSpeed = 18f;        // горизонтальная скорость рывка
+    public float dashTime = 0.25f;       // длительность рывка
+    public float dashCooldown = 0.35f;   // пауза между рывками
+
     Rigidbody2D rb;
     BoxCollider2D col;
     Vector3 startPos;
     int facing = 1;
     bool grounded;
+
+    // --- Каркас форм ---
+    // Текущая форма и остаток её таймера доступны снаружи (HUD читает это).
+    public BeaverForm CurrentForm { get; private set; } = BeaverForm.Normal;
+    // Остаток таймера текущей формы в секундах (0 для Normal — бессрочно).
+    public float FormTimeLeft { get; private set; }
+    // true, пока идёт рывок-таран (неуязвимость + убийство врагов касанием).
+    public bool IsDashing { get { return dashTimer > 0f; } }
+
+    float dashTimer;      // остаток времени активного рывка
+    float dashCdTimer;    // остаток перезарядки рывка
 
     SpriteAnimator anim;
     // Кэш наборов кадров бобра (строятся один раз в GameArt/PixelArt).
@@ -52,6 +69,20 @@ public class PlayerController : MonoBehaviour
             return;
         }
 
+        // Таймеры форм и способностей (Playing → timeScale=1, deltaTime идёт).
+        UpdateFormTimers();
+
+        // Пока идёт рывок-таран — движением/прыжком не управляем:
+        // скорость жёстко задаётся по facing, бобёр летит вперёд.
+        if (IsDashing)
+        {
+            rb.linearVelocity = new Vector2(facing * dashSpeed, 0f);
+            grounded = IsGrounded();
+            UpdateAnimation(0f);
+            if (transform.position.y < killY) Die();
+            return;
+        }
+
         // Движение
         float h = Input.GetAxisRaw("Horizontal");
         if (Mathf.Abs(h) > 0.01f) facing = h > 0 ? 1 : -1;
@@ -73,15 +104,116 @@ public class PlayerController : MonoBehaviour
             Sfx.Jump();
         }
 
-        // Удар
+        // Кнопка удара (X / Ctrl). В форме Таран она запускает РЫВОК-ТАРАН
+        // (обычный удар на время формы заменён), в остальных формах — обычный удар.
         if (Input.GetKeyDown(KeyCode.X) || Input.GetKeyDown(KeyCode.LeftControl))
-            Attack();
+        {
+            if (CurrentForm == BeaverForm.Taran)
+                TryStartDash();
+            else
+                Attack();
+        }
 
         UpdateAnimation(h);
 
         // Падение в яму
         if (transform.position.y < killY)
             Die();
+    }
+
+    // Отсчёт таймера текущей формы и таймеров рывка. Один центральный метод —
+    // сюда же вешать поведение будущих форм (switch по CurrentForm при надобности).
+    void UpdateFormTimers()
+    {
+        if (dashCdTimer > 0f) dashCdTimer -= Time.deltaTime;
+        if (dashTimer > 0f)
+        {
+            dashTimer -= Time.deltaTime;
+            if (dashTimer <= 0f) EndDash();
+        }
+
+        // Normal — бессрочная форма, таймер не идёт.
+        if (CurrentForm == BeaverForm.Normal) return;
+
+        FormTimeLeft -= Time.deltaTime;
+        if (FormTimeLeft <= 0f)
+        {
+            FormTimeLeft = 0f;
+            SetForm(BeaverForm.Normal);
+        }
+    }
+
+    // --- Каркас форм: выдача/смена формы и визуал ---
+
+    // Публичный вход: выдать бобру форму (вызывается из пикапа Powerup).
+    // Normal сбрасывает таймер; временные формы заводят таймер действия.
+    public void SetForm(BeaverForm form)
+    {
+        // При любой смене формы прерываем текущий рывок, чтобы не залипла скорость.
+        if (IsDashing) EndDash();
+        dashCdTimer = 0f;
+
+        BeaverForm prev = CurrentForm;
+        CurrentForm = form;
+
+        // Длительность формы (Normal — бессрочно; Таран — taranDuration).
+        switch (form)
+        {
+            case BeaverForm.Taran:
+                FormTimeLeft = taranDuration;
+                break;
+            case BeaverForm.Normal:
+            default:
+                FormTimeLeft = 0f;
+                break;
+        }
+
+        ApplyFormVisual(form);
+
+        // Возврат в Normal по истечении таймера — Бобр кричит «Курва!».
+        if (form == BeaverForm.Normal && prev != BeaverForm.Normal)
+            Sfx.Curva();
+    }
+
+    // Визуальное отличие формы: надёжный путь — цветовой tint SpriteRenderer.
+    // Анимации/кадры не трогаем (tint применяется поверх любого кадра).
+    void ApplyFormVisual(BeaverForm form)
+    {
+        var sr = GetComponent<SpriteRenderer>();
+        if (sr == null) return;
+        switch (form)
+        {
+            case BeaverForm.Taran:
+                // красновато-золотой оттенок «раскалённого» бобра-тарана
+                sr.color = new Color(1f, 0.55f, 0.25f, 1f);
+                break;
+            default:
+                sr.color = Color.white; // обычный вид
+                break;
+        }
+    }
+
+    // --- Рывок-таран ---
+
+    void TryStartDash()
+    {
+        if (dashTimer > 0f || dashCdTimer > 0f) return;
+        dashTimer = dashTime;
+        // Короткий визуал удара + звук (переиспользуем анимацию удара и Hit).
+        if (anim != null)
+        {
+            anim.Play("attack", attackFrames, 10f, false);
+            attackLock = dashTime;
+        }
+        Sfx.Hit();
+    }
+
+    void EndDash()
+    {
+        dashTimer = 0f;
+        dashCdTimer = dashCooldown;
+        // Гасим разгон, чтобы бобёр не улетал по инерции после рывка.
+        rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
     }
 
     // Пока идёт удар — не перебиваем его ходьбой/прыжком.
@@ -157,6 +289,21 @@ public class PlayerController : MonoBehaviour
     {
         if (GameManager.I != null && GameManager.I.State != GameState.Playing) return;
 
+        var eDash = other.GetComponent<Enemy>();
+
+        // Во время рывка-тарана бобёр НЕУЯЗВИМ и УБИВАЕТ врагов касанием
+        // в любую сторону (усиленный стомп). Шипы при этом не трогаем —
+        // рывок сквозь шипы безопасен (неуязвимость), но шипы не ломаются.
+        if (IsDashing)
+        {
+            if (eDash != null)
+            {
+                Destroy(eDash.gameObject);
+                Sfx.Stomp();
+            }
+            return;
+        }
+
         // Шипы: смертельны при любом касании. Их НЕ убить ударом/стомпом.
         if (other.GetComponent<Hazard>() != null)
         {
@@ -164,7 +311,7 @@ public class PlayerController : MonoBehaviour
             return;
         }
 
-        var e = other.GetComponent<Enemy>();
+        var e = eDash;
         if (e != null)
         {
             // Прыжок на голову — давим врага и отскакиваем
@@ -185,6 +332,13 @@ public class PlayerController : MonoBehaviour
 
     void Die()
     {
+        // Смерть сбрасывает форму и состояние рывка в базовое.
+        dashTimer = 0f;
+        dashCdTimer = 0f;
+        CurrentForm = BeaverForm.Normal;
+        FormTimeLeft = 0f;
+        ApplyFormVisual(BeaverForm.Normal);
+
         // Death() вернёт true, если жизни кончились → GameOver, труп не респауним.
         if (GameManager.I != null && GameManager.I.Death()) return;
         transform.position = startPos;

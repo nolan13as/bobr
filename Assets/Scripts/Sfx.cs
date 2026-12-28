@@ -12,6 +12,8 @@ public static class Sfx
     static AudioClip hitClip;
     static AudioClip stompClip;
     static AudioClip finishClip;
+    static AudioClip powerupClip;
+    static AudioClip curvaClip;
 
     // Монетка — короткий высокий «дзинь»
     public static void Coin()
@@ -46,6 +48,20 @@ public static class Sfx
     {
         if (finishClip == null) finishClip = MakeTone("sfx_finish", 880f, 0.2f, 0.3f, false);
         Play(finishClip);
+    }
+
+    // Трансформация (подбор пикапа формы) — яркий высокий «пиу-у»
+    public static void Powerup()
+    {
+        if (powerupClip == null) powerupClip = MakeTone("sfx_powerup", 990f, 0.22f, 0.3f, false);
+        Play(powerupClip);
+    }
+
+    // Крик «Курва!» при окончании формы — короткий грубый квадратный выкрик
+    public static void Curva()
+    {
+        if (curvaClip == null) curvaClip = MakeTone("sfx_curva", 300f, 0.18f, 0.32f, true);
+        Play(curvaClip);
     }
 
     // Проигрываем клип в позиции камеры (или в нуле, если камеры нет)

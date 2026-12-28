@@ -108,6 +108,11 @@ public class GameBootstrap : MonoBehaviour
                 coins += CreateCoin(c.x, c.y);
         if (GameManager.I != null) GameManager.I.totalCoins = coins;
 
+        // Пикапы-трансформации (как монетки — триггер + аниматор/пульсация)
+        if (data.powerups != null)
+            foreach (var pu in data.powerups)
+                CreatePowerup(pu.x, pu.y, pu.form);
+
         // Финиш
         CreateFinish(data.finish.x, data.finish.y);
 
@@ -202,6 +207,31 @@ public class GameBootstrap : MonoBehaviour
         go.AddComponent<SpriteAnimator>();
         go.AddComponent<Coin>();
         return 1;
+    }
+
+    // Пикап-трансформация: спрайт по форме + триггер-коллайдер + компонент Powerup.
+    // Пульсацию делает сам Powerup (через localScale), SpriteAnimator не обязателен.
+    void CreatePowerup(float x, float y, BeaverForm form)
+    {
+        var frames = PowerupSprites(form);
+        var go = MakeSquare("Powerup", x, y, 0.6f, 0.6f, GameArt.First(frames));
+        var c = go.AddComponent<BoxCollider2D>();
+        c.isTrigger = true;
+        var p = go.AddComponent<Powerup>();
+        p.form = form;
+    }
+
+    // Набор кадров пикапа по форме (switch в одном месте — под будущие формы).
+    Sprite[] PowerupSprites(BeaverForm form)
+    {
+        switch (form)
+        {
+            case BeaverForm.Taran:
+                return GameArt.PowerupTaran();
+            default:
+                // Для ещё не нарисованных форм — узнаваемый значок тарана как плейсхолдер.
+                return GameArt.PowerupTaran();
+        }
     }
 
     void CreateFinish(float x, float y)

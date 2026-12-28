@@ -36,6 +36,7 @@ public class GameManager : MonoBehaviour
     };
 
     GameBootstrap boot;
+    PlayerController player; // кэш игрока для HUD (форма/таймер)
 
     GUIStyle style;       // обычный HUD-текст
     GUIStyle bigStyle;    // крупный заголовок
@@ -55,6 +56,27 @@ public class GameManager : MonoBehaviour
     {
         if (boot == null) boot = FindAnyObjectByType<GameBootstrap>();
         return boot;
+    }
+
+    // Ищем игрока лениво (пересоздаётся при каждой постройке уровня).
+    PlayerController Player()
+    {
+        if (player == null) player = FindAnyObjectByType<PlayerController>();
+        return player;
+    }
+
+    // Человекочитаемое имя формы для HUD.
+    static string FormName(BeaverForm f)
+    {
+        switch (f)
+        {
+            case BeaverForm.Taran: return "Таран";
+            case BeaverForm.Submarine: return "Субмарина";
+            case BeaverForm.Jumper: return "Прыгун";
+            case BeaverForm.Firefly: return "Светляк";
+            case BeaverForm.Tank: return "Танк";
+            default: return "обычная";
+        }
     }
 
     // --- управление состоянием ---
@@ -109,6 +131,7 @@ public class GameManager : MonoBehaviour
     {
         currentLevel = index;
         coins = 0;
+        player = null; // старый игрок уничтожается при перестройке уровня
         var b = Boot();
         if (b != null) b.BuildLevel(index);
         SetState(GameState.Playing);
@@ -261,7 +284,17 @@ public class GameManager : MonoBehaviour
     {
         GUI.Label(new Rect(12, 8, 600, 30),
             $"Монеты: {coins}/{totalCoins}    Жизни: {lives}    Уровень: {currentLevel}/{levelCount}", style);
-        GUI.Label(new Rect(12, 36, 600, 30), "Esc / P — пауза", style);
+
+        // Текущая форма бобра и остаток её таймера.
+        var p = Player();
+        string formText;
+        if (p == null || p.CurrentForm == BeaverForm.Normal)
+            formText = "Форма: обычная";
+        else
+            formText = $"Форма: {FormName(p.CurrentForm)} ({Mathf.Max(0, Mathf.FloorToInt(p.FormTimeLeft))}с)";
+        GUI.Label(new Rect(12, 36, 600, 30), formText, style);
+
+        GUI.Label(new Rect(12, 64, 600, 30), "Esc / P — пауза", style);
     }
 
     // Текст по центру экрана со смещением по Y.
