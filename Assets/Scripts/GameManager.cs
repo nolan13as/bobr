@@ -65,6 +65,33 @@ public class GameManager : MonoBehaviour
         paused = false;
         // Геймплей движется только в Playing. Вне Playing — замораживаем время.
         Time.timeScale = (s == GameState.Playing) ? 1f : 0f;
+
+        // Музыка привязана к состоянию. Трек стартует ОДИН раз: PlayTheme сам
+        // проверяет, что та же тема уже играет, и не перезапускает её каждый
+        // переход. Джинглы — короткие и не зацикленные.
+        switch (s)
+        {
+            case GameState.Playing:
+                // На входе в геймплей включаем фоновую тему текущего биома.
+                Music.PlayTheme(CurrentBiome());
+                break;
+            case GameState.GameOver:
+                Music.Stop();
+                Music.GameOverJingle();
+                break;
+            case GameState.Victory:
+                Music.Stop();
+                Music.VictoryJingle();
+                break;
+        }
+    }
+
+    // Биом текущего уровня из каталога данных; при отсутствии — «Лес».
+    string CurrentBiome()
+    {
+        LevelData d = Levels.Get(currentLevel);
+        if (d != null && !string.IsNullOrEmpty(d.biome)) return d.biome;
+        return "Лес";
     }
 
     // Старт новой игры: сброс прогресса и показ истории.
