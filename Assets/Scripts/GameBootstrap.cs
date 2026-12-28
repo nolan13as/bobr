@@ -35,12 +35,23 @@ public class GameBootstrap : MonoBehaviour
         CreatePlatform(29f, 1f, 3f);
         CreatePlatform(34f, 2.2f, 3f);
 
-        // Враги (ставим чуть над землёй/платформами)
-        CreateEnemy(2f, -2.2f);
-        CreateEnemy(12f, -2.2f);
-        CreateEnemy(18f, 0.1f);
-        CreateEnemy(28f, -2.2f);
-        CreateEnemy(34f, 3f);
+        // Доп. платформы — делают уровень живее (все над землёй, не над ямами)
+        CreatePlatform(-4f, -0.5f, 2.5f); // ступенька в начале
+        CreatePlatform(26.5f, 2.8f, 2f);  // верхняя площадка над сегментом 3
+        CreatePlatform(38.5f, -0.5f, 2.5f); // перед финишем
+
+        // Враги (ставим чуть над землёй/платформами).
+        // Патрульные коридоры держим строго в пределах опоры (над землёй, не над ямами).
+        CreateEnemy(-1f, -2.2f, -5f, 4f);     // сегмент 1 (-8..6)
+        CreateEnemy(12f, -2.2f, 10f, 15f);    // сегмент 2 (9..22)
+        CreateEnemy(18f, 0.1f, 16.3f, 19.7f); // платформа x=18 (16..20)
+        CreateEnemy(28f, -2.2f, 26f, 32f);    // сегмент 3 (25..42)
+        CreateEnemy(34f, 3f, 32.8f, 35.2f);   // платформа x=34 (32.5..35.5)
+
+        // Доп. враги (тоже с патрулём, в пределах опоры)
+        CreateEnemy(3f, -0.5f, 1.8f, 4.2f);   // платформа x=3 (1.5..4.5)
+        CreateEnemy(13f, 1.6f, 11.8f, 14.2f); // платформа x=13 (11.5..14.5)
+        CreateEnemy(38f, -2.2f, 36f, 41f);    // сегмент 3, ближе к финишу
 
         // Монетки
         int coins = 0;
@@ -51,6 +62,12 @@ public class GameBootstrap : MonoBehaviour
         coins += CreateCoin(23.5f, 1.3f);
         coins += CreateCoin(29f, 2.2f);
         coins += CreateCoin(38f, -2f);
+
+        // Доп. монетки (над опорой, не над ямами)
+        coins += CreateCoin(-4f, 0.3f);   // на начальной ступеньке
+        coins += CreateCoin(0f, -2f);     // на земле сегмента 1
+        coins += CreateCoin(26.5f, 3.7f); // на верхней площадке
+        coins += CreateCoin(40.5f, -2f);  // у финиша, на земле
         gm.totalCoins = coins;
 
         // Финиш в конце уровня
@@ -109,12 +126,15 @@ public class GameBootstrap : MonoBehaviour
         return go;
     }
 
-    void CreateEnemy(float x, float y)
+    // patrolMin/patrolMax — границы патруля по X. Если max <= min — враг стоит.
+    void CreateEnemy(float x, float y, float patrolMin = 0f, float patrolMax = 0f)
     {
         var go = MakeSquare("Enemy", x, y, 0.7f, 0.7f, new Color(0.8f, 0.2f, 0.2f));
         var c = go.AddComponent<BoxCollider2D>();
         c.isTrigger = true;
-        go.AddComponent<Enemy>();
+        var e = go.AddComponent<Enemy>();
+        e.patrolMin = patrolMin;
+        e.patrolMax = patrolMax;
     }
 
     int CreateCoin(float x, float y)

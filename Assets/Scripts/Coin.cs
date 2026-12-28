@@ -8,6 +8,7 @@ public class Coin : MonoBehaviour
         if (other.GetComponent<PlayerController>() != null)
         {
             if (GameManager.I != null) GameManager.I.AddCoin();
+            Sfx.Coin();
             Destroy(gameObject);
         }
     }

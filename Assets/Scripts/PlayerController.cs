@@ -58,7 +58,10 @@ public class PlayerController : MonoBehaviour
 
         // Прыжок
         if (grounded && (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.W)))
+        {
             rb.linearVelocity = new Vector2(rb.linearVelocity.x, jumpForce);
+            Sfx.Jump();
+        }
 
         // Удар
         if (Input.GetKeyDown(KeyCode.X) || Input.GetKeyDown(KeyCode.LeftControl))
@@ -94,6 +97,8 @@ public class PlayerController : MonoBehaviour
         sr.sortingOrder = 5;
         Destroy(club, 0.12f);
 
+        Sfx.Hit();
+
         foreach (var h in Physics2D.OverlapCircleAll(center, attackRadius))
         {
             var e = h.GetComponent<Enemy>();
@@ -115,6 +120,7 @@ public class PlayerController : MonoBehaviour
             {
                 Destroy(e.gameObject);
                 rb.linearVelocity = new Vector2(rb.linearVelocity.x, jumpForce * 0.7f);
+                Sfx.Stomp();
             }
             else
             {

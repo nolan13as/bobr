@@ -7,7 +7,11 @@ public class Finish : MonoBehaviour
     {
         if (other.GetComponent<PlayerController>() != null)
         {
-            if (GameManager.I != null) GameManager.I.Complete();
+            if (GameManager.I != null && !GameManager.I.complete)
+            {
+                GameManager.I.Complete();
+                Sfx.Finish();
+            }
         }
     }
 }
