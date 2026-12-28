@@ -92,6 +92,7 @@ public class Projectile : MonoBehaviour
             var e = other.GetComponent<Enemy>();
             if (e != null)
             {
+                Fx.Burst(e.transform.position, new Color(0.9f, 0.2f, 0.2f), 10);
                 Destroy(e.gameObject);
                 Sfx.Stomp();
                 Destroy(gameObject);

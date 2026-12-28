@@ -393,6 +393,8 @@ public class PlayerController : MonoBehaviour
     {
         if (dashTimer > 0f || dashCdTimer > 0f) return;
         dashTimer = dashTime;
+        // Лёгкая вспышка на старте рывка-тарана.
+        Fx.Burst(transform.position, new Color(1f, 0.6f, 0.25f), 6, 2.5f, 0.3f);
         // Короткий визуал удара + звук (переиспользуем анимацию удара и Hit).
         if (anim != null)
         {
@@ -518,7 +520,11 @@ public class PlayerController : MonoBehaviour
         foreach (var h in Physics2D.OverlapCircleAll(center, attackRadius))
         {
             var e = h.GetComponent<Enemy>();
-            if (e != null) Destroy(e.gameObject);
+            if (e != null)
+            {
+                Fx.Burst(e.transform.position, new Color(0.9f, 0.2f, 0.2f), 10);
+                Destroy(e.gameObject);
+            }
         }
     }
 
@@ -544,6 +550,7 @@ public class PlayerController : MonoBehaviour
                 bossDash.Damage(1);
             else if (eDash != null)
             {
+                Fx.Burst(eDash.transform.position, new Color(0.9f, 0.2f, 0.2f), 10);
                 Destroy(eDash.gameObject);
                 Sfx.Stomp();
             }
@@ -590,6 +597,7 @@ public class PlayerController : MonoBehaviour
                              transform.position.y > other.bounds.max.y - 0.25f;
             if (fromAbove)
             {
+                Fx.Burst(e.transform.position, new Color(0.9f, 0.2f, 0.2f), 10);
                 Destroy(e.gameObject);
                 rb.linearVelocity = new Vector2(rb.linearVelocity.x, jumpForce * 0.7f);
                 Sfx.Stomp();
@@ -598,6 +606,7 @@ public class PlayerController : MonoBehaviour
             {
                 // Броня Танка: боковой контакт с врагом не убивает игрока —
                 // враг уничтожается (отлетает), бобёр невредим.
+                Fx.Burst(e.transform.position, new Color(0.9f, 0.2f, 0.2f), 10);
                 Destroy(e.gameObject);
                 Sfx.Stomp();
             }
@@ -630,6 +639,9 @@ public class PlayerController : MonoBehaviour
 
     void Die()
     {
+        // Коричневая вспышка на месте гибели бобра.
+        Fx.Burst(transform.position, new Color(0.45f, 0.3f, 0.15f), 14);
+
         // Смерть сбрасывает форму и всё состояние (рывок, вода, гравитация,
         // прыжки) в базовое, чтобы после респауна ничего не залипало.
         dashTimer = 0f;

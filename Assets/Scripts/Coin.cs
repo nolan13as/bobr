@@ -16,6 +16,8 @@ public class Coin : MonoBehaviour
         {
             if (GameManager.I != null) GameManager.I.AddCoin();
             Sfx.Coin();
+            // Жёлтая вспышка-искры в позиции монеты.
+            Fx.Burst(transform.position, new Color(1f, 0.9f, 0.25f), 8);
             Destroy(gameObject);
         }
     }

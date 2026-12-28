@@ -125,6 +125,8 @@ public class Boss : MonoBehaviour
         hp -= Mathf.Max(1, amount);
         flashTimer = 0.2f;
         Sfx.Stomp();
+        // Вспышка попадания по боссу (фиолетово-белые искры).
+        Fx.Burst(transform.position, new Color(0.9f, 0.5f, 1f), 10);
 
         if (hp <= 0)
         {
@@ -138,6 +140,9 @@ public class Boss : MonoBehaviour
         if (dead) return;
         dead = true;
         Sfx.Finish();
+        // Крупный разлёт на смерть босса (эффектная развязка).
+        Fx.Burst(transform.position, new Color(0.9f, 0.5f, 1f), 28, 5f, 0.6f);
+        Fx.Burst(transform.position, new Color(1f, 0.85f, 0.3f), 20, 4f, 0.55f);
         // Победа над боссом завершает уровень (на ур.10 → экран Victory).
         if (GameManager.I != null) GameManager.I.Complete();
         Destroy(gameObject);

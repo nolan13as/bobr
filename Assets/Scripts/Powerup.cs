@@ -36,6 +36,22 @@ public class Powerup : MonoBehaviour
 
         player.SetForm(form);
         Sfx.Powerup();
+        // Вспышка цветом формы в позиции пикапа.
+        Fx.Burst(transform.position, FormColor(form), 12);
         Destroy(gameObject);
+    }
+
+    // Цвет вспышки по форме (совпадает с tint-ами из PlayerController.ApplyFormVisual).
+    static Color FormColor(BeaverForm f)
+    {
+        switch (f)
+        {
+            case BeaverForm.Taran: return new Color(1f, 0.55f, 0.25f);
+            case BeaverForm.Submarine: return new Color(0.55f, 0.8f, 1f);
+            case BeaverForm.Jumper: return new Color(0.6f, 1f, 0.55f);
+            case BeaverForm.Firefly: return new Color(1f, 0.95f, 0.5f);
+            case BeaverForm.Tank: return new Color(0.65f, 0.68f, 0.72f);
+            default: return Color.white;
+        }
     }
 }

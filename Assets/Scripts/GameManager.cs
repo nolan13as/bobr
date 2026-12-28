@@ -1,7 +1,9 @@
 using UnityEngine;
 
 // Состояния игрового цикла.
-public enum GameState { Title, Story, Playing, LevelComplete, GameOver, Victory }
+// BiomeIntro — карточка-заставка биома ПЕРЕД постройкой уровня (на входе в новый биом).
+// Credits — титры после экрана Victory.
+public enum GameState { Title, Story, BiomeIntro, Playing, LevelComplete, GameOver, Victory, Credits }
 
 // Счёт, жизни, конечный автомат состояний игры + простейший HUD/экраны
 // через OnGUI (без Canvas, чтобы ничего не настраивать в редакторе).
@@ -35,12 +37,46 @@ public class GameManager : MonoBehaviour
         "Бобр сжал дубину, крикнул: КУРВА! — и пошёл спасать любимую."
     };
 
+    // Биом последнего СЫГРАННОГО уровня — чтобы показывать карточку только на
+    // входе в новый биом (пусто до первого уровня → карточка Леса покажется).
+    string lastBiome = "";
+    // Какой уровень построить после снятия карточки биома (BiomeIntro → Playing).
+    int pendingLevel;
+
+    // Короткая сюжетная строка под названием биома (в духе LORE.md:
+    // Бобр идёт по следу Барона Выдры спасать Басю).
+    static string BiomeLine(string biome)
+    {
+        switch (biome)
+        {
+            case "Лес": return "След ведёт в лес. Держись, Бася!";
+            case "Река": return "Река перекрыта плотинами Барона...";
+            case "Болото": return "Гнилое болото. Воняет выдрой.";
+            case "Пещеры": return "Тьма пещер. Нужен свет.";
+            case "Крепость": return "Крепость Барона. Пора вызволять Басю!";
+            default: return "Вперёд по следу Барона Выдры!";
+        }
+    }
+
+    // Строки титров (экран Credits после победы).
+    static readonly string[] creditsLines = new string[]
+    {
+        "БОБР КУРВА",
+        "",
+        "Бобр спас Басю",
+        "Злодей: Барон Выдра повержен",
+        "",
+        "Спасибо за игру!"
+    };
+
     GameBootstrap boot;
     PlayerController player; // кэш игрока для HUD (форма/таймер)
 
-    GUIStyle style;       // обычный HUD-текст
-    GUIStyle bigStyle;    // крупный заголовок
-    GUIStyle midStyle;    // средний подзаголовок/подсказка
+    GUIStyle style;        // обычный HUD-текст
+    GUIStyle bigStyle;     // крупный заголовок
+    GUIStyle midStyle;     // средний подзаголовок/подсказка
+    GUIStyle bigShadow;    // тёмная копия bigStyle (тень под белым текстом)
+    GUIStyle midShadow;    // тёмная копия midStyle (тень)
 
     void Awake()
     {
@@ -123,15 +159,37 @@ public class GameManager : MonoBehaviour
         coins = 0;
         currentLevel = 1;
         storyPage = 0;
+        lastBiome = ""; // сброс — карточка первого биома (Лес) покажется заново
         SetState(GameState.Story);
     }
 
-    // Запуск уровня по текущему номеру.
+    // Запуск уровня по номеру. Если биом этого уровня отличается от биома
+    // последнего сыгранного — сперва показываем карточку-заставку биома
+    // (BiomeIntro), а сама постройка/старт — после её снятия (BeginPendingLevel).
     void StartLevel(int index)
+    {
+        LevelData d = Levels.Get(index);
+        string biome = (d != null && !string.IsNullOrEmpty(d.biome)) ? d.biome : "Лес";
+
+        if (biome != lastBiome)
+        {
+            // Новый биом — показываем карточку, уровень строим после нажатия.
+            pendingLevel = index;
+            SetState(GameState.BiomeIntro);
+            return;
+        }
+
+        BeginLevel(index);
+    }
+
+    // Фактическая постройка и старт уровня (без карточки биома).
+    void BeginLevel(int index)
     {
         currentLevel = index;
         coins = 0;
         player = null; // старый игрок уничтожается при перестройке уровня
+        LevelData d = Levels.Get(index);
+        lastBiome = (d != null && !string.IsNullOrEmpty(d.biome)) ? d.biome : "Лес";
         var b = Boot();
         if (b != null) b.BuildLevel(index);
         SetState(GameState.Playing);
@@ -184,6 +242,13 @@ public class GameManager : MonoBehaviour
                 }
                 break;
 
+            case GameState.BiomeIntro:
+                // Карточка снимается ТОЛЬКО по нажатию (не по таймеру: при
+                // timeScale=0 deltaTime=0). После снятия — строим и стартуем.
+                if (AnyAdvancePressed())
+                    BeginLevel(pendingLevel);
+                break;
+
             case GameState.Playing:
                 if (PausePressed()) paused = !paused;
                 Time.timeScale = paused ? 0f : 1f;
@@ -199,6 +264,12 @@ public class GameManager : MonoBehaviour
                 break;
 
             case GameState.Victory:
+                // С экрана победы по Enter — к титрам.
+                if (StartPressed()) SetState(GameState.Credits);
+                break;
+
+            case GameState.Credits:
+                // Из титров по Enter — на заставку.
                 if (StartPressed()) SetState(GameState.Title);
                 break;
         }
@@ -232,6 +303,12 @@ public class GameManager : MonoBehaviour
 
         bigStyle = new GUIStyle(style) { fontSize = 48, alignment = TextAnchor.MiddleCenter };
         midStyle = new GUIStyle(style) { fontSize = 26, alignment = TextAnchor.MiddleCenter };
+
+        // Тёмные копии для тени — тот же шрифт/размер, тёмный цвет.
+        bigShadow = new GUIStyle(bigStyle);
+        bigShadow.normal.textColor = new Color(0f, 0f, 0f, 0.6f);
+        midShadow = new GUIStyle(midStyle);
+        midShadow.normal.textColor = new Color(0f, 0f, 0f, 0.6f);
     }
 
     void OnGUI()
@@ -241,16 +318,26 @@ public class GameManager : MonoBehaviour
         switch (State)
         {
             case GameState.Title:
-                Center("БОБР КУРВА", bigStyle, -60);
-                Center("2D-платформер про бобра с дубиной", midStyle, 0);
-                Center("Нажми Enter — играть", midStyle, 60);
+                CenterShadow("БОБР КУРВА", bigStyle, bigShadow, -60);
+                CenterShadow("2D-платформер про бобра с дубиной", midStyle, midShadow, 0);
+                CenterShadow("Нажми Enter — играть", midStyle, midShadow, 60);
                 break;
 
             case GameState.Story:
                 int page = Mathf.Clamp(storyPage, 0, storyScreens.Length - 1);
-                Center(storyScreens[page], midStyle, -20);
-                Center("Нажми Enter / Пробел — дальше", style, 80);
+                CenterShadow(storyScreens[page], midStyle, midShadow, -20);
+                CenterShadow("Нажми Enter / Пробел — дальше", style, midShadow, 80);
                 break;
+
+            case GameState.BiomeIntro:
+            {
+                LevelData d = Levels.Get(pendingLevel);
+                string biome = (d != null && !string.IsNullOrEmpty(d.biome)) ? d.biome : "Лес";
+                CenterShadow(biome.ToUpper(), bigStyle, bigShadow, -60);
+                CenterShadow(BiomeLine(biome), midStyle, midShadow, 10);
+                CenterShadow("Нажми Enter / Пробел — вперёд", style, midShadow, 80);
+                break;
+            }
 
             case GameState.Playing:
                 DrawHud();
@@ -263,20 +350,43 @@ public class GameManager : MonoBehaviour
 
             case GameState.LevelComplete:
                 DrawHud();
-                Center("Уровень пройден!", bigStyle, -20);
-                Center("Нажми Enter — дальше", midStyle, 60);
+                CenterShadow("Уровень пройден!", bigStyle, bigShadow, -20);
+                CenterShadow("Нажми Enter — дальше", midStyle, midShadow, 60);
                 break;
 
             case GameState.GameOver:
-                Center("Игра окончена", bigStyle, -20);
-                Center("Нажми Enter — заново", midStyle, 60);
+                CenterShadow("Игра окончена", bigStyle, bigShadow, -20);
+                CenterShadow("Нажми Enter — заново", midStyle, midShadow, 60);
                 break;
 
             case GameState.Victory:
-                Center("Ты спас Басю! Курва!", bigStyle, -20);
-                Center("Нажми Enter — в начало", midStyle, 60);
+                CenterShadow("Ты спас Басю! Курва!", bigStyle, bigShadow, -20);
+                CenterShadow("Нажми Enter — титры", midStyle, midShadow, 60);
+                break;
+
+            case GameState.Credits:
+                DrawCredits();
                 break;
         }
+    }
+
+    // Экран титров: несколько строк по центру + подсказка.
+    void DrawCredits()
+    {
+        float lineH = 40f;
+        // Высота блока титров, чтобы центрировать его целиком.
+        float startDy = -(creditsLines.Length - 1) * lineH * 0.5f - 20f;
+        for (int i = 0; i < creditsLines.Length; i++)
+        {
+            string line = creditsLines[i];
+            if (string.IsNullOrEmpty(line)) continue;
+            // Первая строка — крупный заголовок игры, остальные — средним.
+            if (i == 0)
+                CenterShadow(line, bigStyle, bigShadow, startDy + i * lineH);
+            else
+                CenterShadow(line, midStyle, midShadow, startDy + i * lineH);
+        }
+        CenterShadow("Нажми Enter — в начало", style, midShadow, startDy + creditsLines.Length * lineH + 30f);
     }
 
     // Верхний HUD: монеты, жизни, номер уровня, подсказка паузы.
@@ -311,5 +421,15 @@ public class GameManager : MonoBehaviour
     void Center(string text, GUIStyle s, float dy)
     {
         GUI.Label(new Rect(0, Screen.height / 2 - 40 + dy, Screen.width, 80), text, s);
+    }
+
+    // То же, но сперва рисуем тёмную копию со смещением (+2,+2) как тень —
+    // чтобы белый крупный текст не терялся на светлом небе.
+    void CenterShadow(string text, GUIStyle s, GUIStyle shadow, float dy)
+    {
+        float y = Screen.height / 2 - 40 + dy;
+        if (shadow != null)
+            GUI.Label(new Rect(2f, y + 2f, Screen.width, 80), text, shadow);
+        GUI.Label(new Rect(0, y, Screen.width, 80), text, s);
     }
 }
