@@ -25,9 +25,26 @@ public static class Music
     // Какой биом сейчас играет (чтобы не перезапускать один и тот же трек).
     static string currentBiome;
 
-    const float ThemeVolume = 0.3f; // негромкий фон
+    const float ThemeVolume = 0.3f; // негромкий фон (базовый уровень темы)
+    const float JingleVolume = 0.5f; // базовый уровень джинглов
+
+    // Пользовательский множитель громкости музыки (0..1), из настроек/PlayerPrefs.
+    // По умолчанию 1 — чтобы без настроек звучало как раньше (ThemeVolume=0.3).
+    static float musicVolume = 1f;
 
     // ================== публичный API ==================
+
+    // Установить пользовательскую громкость музыки (0..1). Применяется сразу
+    // к уже созданным источникам (если они есть) и ко всем последующим трекам.
+    // Null-safe: если хост ещё не создан — значение просто запоминается.
+    public static void SetMusicVolume(float v)
+    {
+        if (v < 0f) v = 0f;
+        if (v > 1f) v = 1f;
+        musicVolume = v;
+        if (themeSource != null) themeSource.volume = ThemeVolume * musicVolume;
+        if (jingleSource != null) jingleSource.volume = JingleVolume * musicVolume;
+    }
 
     // Запустить фоновую тему для биома. Повторный вызов с тем же биомом,
     // пока он уже играет, НИЧЕГО не делает — трек не перезапускается.
@@ -46,7 +63,7 @@ public static class Music
 
         themeSource.clip = clip;
         themeSource.loop = true;
-        themeSource.volume = ThemeVolume;
+        themeSource.volume = ThemeVolume * musicVolume;
         currentBiome = biome;
         themeSource.Play();
     }
@@ -85,12 +102,12 @@ public static class Music
         themeSource = host.AddComponent<AudioSource>();
         themeSource.playOnAwake = false;
         themeSource.loop = true;
-        themeSource.volume = ThemeVolume;
+        themeSource.volume = ThemeVolume * musicVolume;
 
         jingleSource = host.AddComponent<AudioSource>();
         jingleSource.playOnAwake = false;
         jingleSource.loop = false;
-        jingleSource.volume = 0.5f;
+        jingleSource.volume = JingleVolume * musicVolume;
     }
 
     // Проиграть короткий клип джингла, не трогая фон (фон останавливается

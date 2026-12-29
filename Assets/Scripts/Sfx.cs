@@ -15,6 +15,19 @@ public static class Sfx
     static AudioClip powerupClip;
     static AudioClip curvaClip;
 
+    // Пользовательский множитель громкости звуков (0..1), из настроек/PlayerPrefs.
+    // По умолчанию 1 — без настроек звуки звучат как раньше.
+    static float sfxVolume = 1f;
+
+    // Установить пользовательскую громкость звуков (0..1). Применяется ко всем
+    // последующим вызовам PlayClipAtPoint как множитель громкости.
+    public static void SetSfxVolume(float v)
+    {
+        if (v < 0f) v = 0f;
+        if (v > 1f) v = 1f;
+        sfxVolume = v;
+    }
+
     // Монетка — короткий высокий «дзинь»
     public static void Coin()
     {
@@ -68,8 +81,10 @@ public static class Sfx
     static void Play(AudioClip clip)
     {
         if (clip == null) return;
+        // При нулевой громкости звуков — не проигрываем вовсе.
+        if (sfxVolume <= 0f) return;
         Vector3 pos = Camera.main != null ? Camera.main.transform.position : Vector3.zero;
-        AudioSource.PlayClipAtPoint(clip, pos);
+        AudioSource.PlayClipAtPoint(clip, pos, sfxVolume);
     }
 
     // Генерация тона: синус или квадрат, с затуханием к концу (чтобы не щёлкало)

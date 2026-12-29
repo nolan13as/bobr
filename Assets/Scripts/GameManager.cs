@@ -3,7 +3,8 @@ using UnityEngine;
 // Состояния игрового цикла.
 // BiomeIntro — карточка-заставка биома ПЕРЕД постройкой уровня (на входе в новый биом).
 // Credits — титры после экрана Victory.
-public enum GameState { Title, Story, BiomeIntro, Playing, LevelComplete, GameOver, Victory, Credits }
+// Settings — экран настроек громкости (доступен с Title).
+public enum GameState { Title, Story, BiomeIntro, Playing, LevelComplete, GameOver, Victory, Credits, Settings }
 
 // Счёт, жизни, конечный автомат состояний игры + простейший HUD/экраны
 // через OnGUI (без Canvas, чтобы ничего не настраивать в редакторе).
@@ -43,6 +44,33 @@ public class GameManager : MonoBehaviour
     // Какой уровень построить после снятия карточки биома (BiomeIntro → Playing).
     int pendingLevel;
 
+    // Версия релизного среза (показываем в углу Title).
+    const string Version = "v1.0";
+
+    // --- ключи PlayerPrefs ---
+    const string KeyMusicVol = "vol_music";    // громкость музыки (float 0..1)
+    const string KeySfxVol   = "vol_sfx";      // громкость звуков (float 0..1)
+    const string KeyProgress = "progress_level"; // макс. открытый уровень (1..10)
+
+    // Значения громкости по умолчанию (музыка потише, звуки погромче).
+    const float DefaultMusicVol = 0.5f;
+    const float DefaultSfxVol   = 0.8f;
+
+    // Текущие значения громкости (0..1), читаются из PlayerPrefs при старте.
+    float musicVol = DefaultMusicVol;
+    float sfxVol   = DefaultSfxVol;
+
+    // Максимально открытый уровень (1..10). Используется для «Продолжить».
+    int progressLevel = 1;
+
+    // --- меню Title ---
+    // Пункты меню. «Продолжить» видно только если есть прогресс (>1).
+    int menuIndex;                 // выбранный пункт (0..кол-во видимых-1)
+
+    // --- экран настроек ---
+    // Какая шкала выбрана: 0 — Музыка, 1 — Звуки.
+    int settingsRow;
+
     // Короткая сюжетная строка под названием биома (в духе LORE.md:
     // Бобр идёт по следу Барона Выдры спасать Басю).
     static string BiomeLine(string biome)
@@ -81,11 +109,55 @@ public class GameManager : MonoBehaviour
     void Awake()
     {
         I = this;
-        // Количество уровней берём из каталога данных (сейчас 3 — биом «Лес»).
+        // Количество уровней берём из каталога данных (10).
         levelCount = Levels.Count;
+
+        // Читаем сохранённые настройки/прогресс с разумными дефолтами и применяем.
+        LoadPrefs();
+        ApplyVolumes();
+
         // Стартуем на заставке. Уровень НЕ строим — ждём, пока игрок начнёт.
         SetState(GameState.Title);
     }
+
+    // Чтение настроек и прогресса из PlayerPrefs (все обращения с дефолтами).
+    void LoadPrefs()
+    {
+        musicVol = PlayerPrefs.GetFloat(KeyMusicVol, DefaultMusicVol);
+        sfxVol   = PlayerPrefs.GetFloat(KeySfxVol, DefaultSfxVol);
+        musicVol = Mathf.Clamp01(musicVol);
+        sfxVol   = Mathf.Clamp01(sfxVol);
+
+        progressLevel = PlayerPrefs.GetInt(KeyProgress, 1);
+        progressLevel = Mathf.Clamp(progressLevel, 1, levelCount);
+    }
+
+    // Применить текущие значения громкости к музыке и звукам (null-safe внутри).
+    void ApplyVolumes()
+    {
+        Music.SetMusicVolume(musicVol);
+        Sfx.SetSfxVolume(sfxVol);
+    }
+
+    // Запомнить прогресс (макс. открытый уровень) и сохранить.
+    void SaveProgress(int level)
+    {
+        int clamped = Mathf.Clamp(level, 1, levelCount);
+        if (clamped > progressLevel) progressLevel = clamped;
+        PlayerPrefs.SetInt(KeyProgress, progressLevel);
+        PlayerPrefs.Save();
+    }
+
+    // Сохранить настройки громкости.
+    void SaveVolumes()
+    {
+        PlayerPrefs.SetFloat(KeyMusicVol, musicVol);
+        PlayerPrefs.SetFloat(KeySfxVol, sfxVol);
+        PlayerPrefs.Save();
+    }
+
+    // Есть ли сохранённый прогресс, позволяющий «Продолжить» (уровень >1).
+    bool HasContinue() { return progressLevel > 1; }
 
     // Ищем строителя уровня лениво (на случай, если он создаётся позже).
     GameBootstrap Boot()
@@ -163,6 +235,18 @@ public class GameManager : MonoBehaviour
         SetState(GameState.Story);
     }
 
+    // Продолжить с сохранённого уровня: жизни сбрасываем в 3, историю пропускаем,
+    // стартуем с макс. открытого уровня. lastBiome сбрасываем, чтобы показать
+    // карточку биома этого уровня через штатный механизм BiomeIntro.
+    void ContinueGame()
+    {
+        lives = 3;
+        coins = 0;
+        currentLevel = Mathf.Clamp(progressLevel, 1, levelCount);
+        lastBiome = ""; // покажем карточку биома текущего уровня
+        StartLevel(currentLevel);
+    }
+
     // Запуск уровня по номеру. Если биом этого уровня отличается от биома
     // последнего сыгранного — сперва показываем карточку-заставку биома
     // (BiomeIntro), а сама постройка/старт — после её снятия (BeginPendingLevel).
@@ -214,13 +298,21 @@ public class GameManager : MonoBehaviour
         return false;
     }
 
-    // Касание финиша.
+    // Касание финиша (или смерть босса на ур.10).
     public void Complete()
     {
         if (currentLevel < levelCount)
+        {
+            // Уровень пройден — открываем следующий (прогресс = пройденный+1).
+            SaveProgress(currentLevel + 1);
             SetState(GameState.LevelComplete);
+        }
         else
+        {
+            // Пройден последний уровень — держим прогресс на максимуме.
+            SaveProgress(levelCount);
             SetState(GameState.Victory);
+        }
     }
 
     // --- ввод (читается в Update; Input не зависит от timeScale) ---
@@ -230,7 +322,11 @@ public class GameManager : MonoBehaviour
         switch (State)
         {
             case GameState.Title:
-                if (StartPressed()) StartNewGame();
+                UpdateTitleMenu();
+                break;
+
+            case GameState.Settings:
+                UpdateSettings();
                 break;
 
             case GameState.Story:
@@ -273,6 +369,91 @@ public class GameManager : MonoBehaviour
                 if (StartPressed()) SetState(GameState.Title);
                 break;
         }
+    }
+
+    // --- меню Title ---
+
+    // Список видимых пунктов меню (порядок = порядок отрисовки и навигации).
+    // Коды пунктов: 0 — Новая игра, 1 — Продолжить, 2 — Настройки.
+    // «Продолжить» добавляется только при наличии сохранённого прогресса.
+    int[] MenuItems()
+    {
+        if (HasContinue())
+            return new[] { 0, 1, 2 };
+        return new[] { 0, 2 };
+    }
+
+    static string MenuLabel(int code)
+    {
+        switch (code)
+        {
+            case 0: return "Новая игра";
+            case 1: return "Продолжить";
+            case 2: return "Настройки";
+            default: return "";
+        }
+    }
+
+    void UpdateTitleMenu()
+    {
+        int[] items = MenuItems();
+        // Держим выбор в допустимом диапазоне (список мог измениться).
+        if (menuIndex < 0) menuIndex = items.Length - 1;
+        if (menuIndex >= items.Length) menuIndex = 0;
+
+        if (Input.GetKeyDown(KeyCode.UpArrow))
+            menuIndex = (menuIndex - 1 + items.Length) % items.Length;
+        if (Input.GetKeyDown(KeyCode.DownArrow))
+            menuIndex = (menuIndex + 1) % items.Length;
+
+        if (StartPressed())
+        {
+            int code = items[Mathf.Clamp(menuIndex, 0, items.Length - 1)];
+            switch (code)
+            {
+                case 0: StartNewGame(); break;
+                case 1: ContinueGame(); break;
+                case 2:
+                    settingsRow = 0;
+                    SetState(GameState.Settings);
+                    break;
+            }
+        }
+    }
+
+    // --- экран настроек ---
+
+    void UpdateSettings()
+    {
+        // Esc/Enter — назад в Title (с сохранением значений).
+        if (Input.GetKeyDown(KeyCode.Escape) || StartPressed())
+        {
+            SaveVolumes();
+            menuIndex = 0;
+            SetState(GameState.Title);
+            return;
+        }
+
+        // ↑/↓ — переключение между шкалами «Музыка» / «Звуки».
+        if (Input.GetKeyDown(KeyCode.UpArrow)) settingsRow = 0;
+        if (Input.GetKeyDown(KeyCode.DownArrow)) settingsRow = 1;
+
+        // ←/→ — уменьшить/увеличить выбранную шкалу на шаг 10%.
+        const float step = 0.1f;
+        bool changed = false;
+        if (Input.GetKeyDown(KeyCode.LeftArrow)) { ChangeVol(-step); changed = true; }
+        if (Input.GetKeyDown(KeyCode.RightArrow)) { ChangeVol(step); changed = true; }
+
+        if (changed) ApplyVolumes(); // слышно сразу
+    }
+
+    // Изменить выбранную шкалу на delta, с зажимом в 0..1.
+    void ChangeVol(float delta)
+    {
+        if (settingsRow == 0)
+            musicVol = Mathf.Clamp01(musicVol + delta);
+        else
+            sfxVol = Mathf.Clamp01(sfxVol + delta);
     }
 
     static bool StartPressed()
@@ -318,9 +499,11 @@ public class GameManager : MonoBehaviour
         switch (State)
         {
             case GameState.Title:
-                CenterShadow("БОБР КУРВА", bigStyle, bigShadow, -60);
-                CenterShadow("2D-платформер про бобра с дубиной", midStyle, midShadow, 0);
-                CenterShadow("Нажми Enter — играть", midStyle, midShadow, 60);
+                DrawTitle();
+                break;
+
+            case GameState.Settings:
+                DrawSettings();
                 break;
 
             case GameState.Story:
@@ -368,6 +551,68 @@ public class GameManager : MonoBehaviour
                 DrawCredits();
                 break;
         }
+    }
+
+    // Заставка: название, подзаголовок, меню из пунктов и версия в углу.
+    void DrawTitle()
+    {
+        CenterShadow("БОБР КУРВА", bigStyle, bigShadow, -140);
+        CenterShadow("2D-платформер про бобра с дубиной", midStyle, midShadow, -90);
+
+        int[] items = MenuItems();
+        // Держим индекс в диапазоне и для отрисовки (Update тоже правит).
+        int sel = Mathf.Clamp(menuIndex, 0, items.Length - 1);
+        float rowH = 42f;
+        float startDy = 0f;
+        for (int i = 0; i < items.Length; i++)
+        {
+            string label = MenuLabel(items[i]);
+            // Выбранный пункт помечаем стрелками.
+            string text = (i == sel) ? ("> " + label + " <") : label;
+            CenterShadow(text, midStyle, midShadow, startDy + i * rowH);
+        }
+
+        CenterShadow("↑/↓ — выбор, Enter — подтвердить", style, midShadow,
+            startDy + items.Length * rowH + 20f);
+
+        // Версия релиза мелким шрифтом в правом нижнем углу.
+        GUI.Label(new Rect(Screen.width - 80, Screen.height - 28, 72, 24), Version, style);
+    }
+
+    // Экран настроек: две шкалы (Музыка/Звуки) и подсказки по управлению.
+    void DrawSettings()
+    {
+        CenterShadow("НАСТРОЙКИ", bigStyle, bigShadow, -140);
+
+        // Строка «Музыка».
+        string musicText = (settingsRow == 0 ? "> " : "  ") +
+            "Музыка: " + VolBar(musicVol) + "  " + Pct(musicVol);
+        CenterShadow(musicText, midStyle, midShadow, -40);
+
+        // Строка «Звуки».
+        string sfxText = (settingsRow == 1 ? "> " : "  ") +
+            "Звуки:  " + VolBar(sfxVol) + "  " + Pct(sfxVol);
+        CenterShadow(sfxText, midStyle, midShadow, 10);
+
+        CenterShadow("↑/↓ — выбор шкалы, ←/→ — громкость", style, midShadow, 80);
+        CenterShadow("Esc / Enter — назад", style, midShadow, 110);
+    }
+
+    // Процент громкости (0..100%) из значения 0..1.
+    static string Pct(float v)
+    {
+        int p = Mathf.Clamp(Mathf.RoundToInt(v * 100f), 0, 100);
+        return p + "%";
+    }
+
+    // Текстовая полоска-индикатор громкости из 10 делений.
+    static string VolBar(float v)
+    {
+        int filled = Mathf.Clamp(Mathf.RoundToInt(v * 10f), 0, 10);
+        string bar = "[";
+        for (int i = 0; i < 10; i++) bar += (i < filled) ? "#" : "-";
+        bar += "]";
+        return bar;
     }
 
     // Экран титров: несколько строк по центру + подсказка.
