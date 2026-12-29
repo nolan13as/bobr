@@ -105,6 +105,12 @@ public class GameManager : MonoBehaviour
     GUIStyle midStyle;     // средний подзаголовок/подсказка
     GUIStyle bigShadow;    // тёмная копия bigStyle (тень под белым текстом)
     GUIStyle midShadow;    // тёмная копия midStyle (тень)
+    GUIStyle padStyle;     // крупные экранные кнопки управления (тач/мышь)
+
+    // Показывать ли экранные кнопки управления (вкл по умолчанию). Настройка
+    // доступна в экране Settings и сохраняется в PlayerPrefs.
+    bool touchButtons = true;
+    const string KeyTouchButtons = "touch_buttons"; // 1/0
 
     void Awake()
     {
@@ -132,6 +138,9 @@ public class GameManager : MonoBehaviour
         // Разрешаем значение до levelCount+1 — признак «игра пройдена» (победа
         // на последнем уровне). Обычные уровни: 1..levelCount.
         progressLevel = Mathf.Clamp(progressLevel, 1, levelCount + 1);
+
+        // Экранные кнопки: 1 — показывать (дефолт), 0 — скрыть.
+        touchButtons = PlayerPrefs.GetInt(KeyTouchButtons, 1) != 0;
     }
 
     // Применить текущие значения громкости к музыке и звукам (null-safe внутри).
@@ -151,11 +160,12 @@ public class GameManager : MonoBehaviour
         PlayerPrefs.Save();
     }
 
-    // Сохранить настройки громкости.
+    // Сохранить настройки громкости (и флаг экранных кнопок).
     void SaveVolumes()
     {
         PlayerPrefs.SetFloat(KeyMusicVol, musicVol);
         PlayerPrefs.SetFloat(KeySfxVol, sfxVol);
+        PlayerPrefs.SetInt(KeyTouchButtons, touchButtons ? 1 : 0);
         PlayerPrefs.Save();
     }
 
@@ -368,17 +378,18 @@ public class GameManager : MonoBehaviour
                 break;
 
             case GameState.GameOver:
-                if (StartPressed()) SetState(GameState.Title);
+                // Enter или тап/клик — на заставку.
+                if (AnyAdvancePressed()) SetState(GameState.Title);
                 break;
 
             case GameState.Victory:
-                // С экрана победы по Enter — к титрам.
-                if (StartPressed()) SetState(GameState.Credits);
+                // С экрана победы по Enter или тапу — к титрам.
+                if (AnyAdvancePressed()) SetState(GameState.Credits);
                 break;
 
             case GameState.Credits:
-                // Из титров по Enter — на заставку.
-                if (StartPressed()) SetState(GameState.Title);
+                // Из титров по Enter или тапу — на заставку.
+                if (AnyAdvancePressed()) SetState(GameState.Title);
                 break;
         }
     }
@@ -419,17 +430,21 @@ public class GameManager : MonoBehaviour
             menuIndex = (menuIndex + 1) % items.Length;
 
         if (StartPressed())
+            MenuActivate(items[Mathf.Clamp(menuIndex, 0, items.Length - 1)]);
+    }
+
+    // Выполнить действие пункта меню по его коду (0 — Новая игра, 1 — Продолжить,
+    // 2 — Настройки). Общий вход для клавиатуры (Enter) и клика по кнопке-пункту.
+    void MenuActivate(int code)
+    {
+        switch (code)
         {
-            int code = items[Mathf.Clamp(menuIndex, 0, items.Length - 1)];
-            switch (code)
-            {
-                case 0: StartNewGame(); break;
-                case 1: ContinueGame(); break;
-                case 2:
-                    settingsRow = 0;
-                    SetState(GameState.Settings);
-                    break;
-            }
+            case 0: StartNewGame(); break;
+            case 1: ContinueGame(); break;
+            case 2:
+                settingsRow = 0;
+                SetState(GameState.Settings);
+                break;
         }
     }
 
@@ -446,15 +461,24 @@ public class GameManager : MonoBehaviour
             return;
         }
 
-        // ↑/↓ — переключение между шкалами «Музыка» / «Звуки».
-        if (Input.GetKeyDown(KeyCode.UpArrow)) settingsRow = 0;
-        if (Input.GetKeyDown(KeyCode.DownArrow)) settingsRow = 1;
+        // ↑/↓ — переключение между строками: 0 Музыка, 1 Звуки, 2 Экранные кнопки.
+        if (Input.GetKeyDown(KeyCode.UpArrow)) settingsRow = Mathf.Clamp(settingsRow - 1, 0, 2);
+        if (Input.GetKeyDown(KeyCode.DownArrow)) settingsRow = Mathf.Clamp(settingsRow + 1, 0, 2);
 
-        // ←/→ — уменьшить/увеличить выбранную шкалу на шаг 10%.
+        // ←/→ — уменьшить/увеличить громкость (строки 0/1) или переключить
+        // экранные кнопки вкл/выкл (строка 2).
         const float step = 0.1f;
         bool changed = false;
-        if (Input.GetKeyDown(KeyCode.LeftArrow)) { ChangeVol(-step); changed = true; }
-        if (Input.GetKeyDown(KeyCode.RightArrow)) { ChangeVol(step); changed = true; }
+        if (Input.GetKeyDown(KeyCode.LeftArrow))
+        {
+            if (settingsRow == 2) touchButtons = false;
+            else { ChangeVol(-step); changed = true; }
+        }
+        if (Input.GetKeyDown(KeyCode.RightArrow))
+        {
+            if (settingsRow == 2) touchButtons = true;
+            else { ChangeVol(step); changed = true; }
+        }
 
         if (changed) ApplyVolumes(); // слышно сразу
     }
@@ -476,12 +500,19 @@ public class GameManager : MonoBehaviour
     static bool AnyAdvancePressed()
     {
         return Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) ||
-               Input.GetKeyDown(KeyCode.Space);
+               Input.GetKeyDown(KeyCode.Space) || TapPressed();
     }
 
     static bool PausePressed()
     {
         return Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.P);
+    }
+
+    // Тап/клик в этом кадре — для листания экранов на телефоне без клавиатуры.
+    // Мышь (ПК) и касание (тач) одинаково считаем «подтверждением».
+    static bool TapPressed()
+    {
+        return Input.GetMouseButtonDown(0) || Input.touchCount > 0;
     }
 
     // --- экраны/HUD ---
@@ -502,6 +533,13 @@ public class GameManager : MonoBehaviour
         bigShadow.normal.textColor = new Color(0f, 0f, 0f, 0.6f);
         midShadow = new GUIStyle(midStyle);
         midShadow.normal.textColor = new Color(0f, 0f, 0f, 0.6f);
+
+        // Крупные экранные кнопки: большой жирный шрифт по центру.
+        padStyle = new GUIStyle(GUI.skin.button);
+        padStyle.fontSize = 34;
+        padStyle.fontStyle = FontStyle.Bold;
+        padStyle.alignment = TextAnchor.MiddleCenter;
+        padStyle.normal.textColor = Color.white;
     }
 
     void OnGUI()
@@ -541,6 +579,11 @@ public class GameManager : MonoBehaviour
                     Center("Пауза", bigStyle, 0);
                     Center("Esc / P — продолжить", midStyle, 60);
                 }
+                else if (touchButtons)
+                {
+                    // Экранные кнопки — только в активной игре (не на паузе).
+                    DrawTouchOverlay();
+                }
                 break;
 
             case GameState.LevelComplete:
@@ -574,18 +617,27 @@ public class GameManager : MonoBehaviour
         int[] items = MenuItems();
         // Держим индекс в диапазоне и для отрисовки (Update тоже правит).
         int sel = Mathf.Clamp(menuIndex, 0, items.Length - 1);
-        float rowH = 42f;
-        float startDy = 0f;
+        float rowH = 52f;
+        // Пункты меню — кликабельные кнопки (работают мышью и тачем), при этом
+        // стрелки отмечают текущий выбор для клавиатурной навигации (Enter).
+        float btnW = 320f;
+        float btnX = (Screen.width - btnW) * 0.5f;
+        float baseY = Screen.height / 2f - 40f;
         for (int i = 0; i < items.Length; i++)
         {
             string label = MenuLabel(items[i]);
-            // Выбранный пункт помечаем стрелками.
             string text = (i == sel) ? ("> " + label + " <") : label;
-            CenterShadow(text, midStyle, midShadow, startDy + i * rowH);
+            var r = new Rect(btnX, baseY + i * rowH, btnW, 44f);
+            if (GUI.Button(r, text, midStyle))
+            {
+                // Клик/тап по пункту: обновляем выбор и выполняем действие.
+                menuIndex = i;
+                MenuActivate(items[i]);
+            }
         }
 
-        CenterShadow("Вверх/Вниз (W/S) — выбор, Enter — подтвердить", style, midShadow,
-            startDy + items.Length * rowH + 20f);
+        CenterShadow("Вверх/Вниз (W/S) — выбор, Enter или тап — подтвердить", style, midShadow,
+            items.Length * rowH + 20f);
 
         // Версия релиза мелким шрифтом в правом нижнем углу.
         GUI.Label(new Rect(Screen.width - 80, Screen.height - 28, 72, 24), Version, style);
@@ -606,8 +658,28 @@ public class GameManager : MonoBehaviour
             "Звуки:  " + VolBar(sfxVol) + "  " + Pct(sfxVol);
         CenterShadow(sfxText, midStyle, midShadow, 10);
 
-        CenterShadow("Вверх/Вниз — выбор шкалы, Влево/Вправо (-/+) — громкость", style, midShadow, 80);
-        CenterShadow("Esc / Enter — назад", style, midShadow, 110);
+        // Строка «Экранные кнопки» — кликабельна (переключает вкл/выкл).
+        string tbText = (settingsRow == 2 ? "> " : "  ") +
+            "Экранные кнопки: " + (touchButtons ? "Вкл" : "Выкл");
+        float tbW = 480f;
+        var tbRect = new Rect((Screen.width - tbW) * 0.5f, Screen.height / 2f - 40f + 60f, tbW, 40f);
+        if (GUI.Button(tbRect, tbText, midStyle))
+        {
+            settingsRow = 2;
+            touchButtons = !touchButtons; // тап по строке переключает флаг
+        }
+
+        CenterShadow("Вверх/Вниз — выбор, Влево/Вправо — громкость/вкл-выкл", style, midShadow, 110);
+
+        // Кнопка «Назад» — кликабельна (тач/мышь) и дублирует Esc/Enter.
+        float backW = 220f;
+        var backRect = new Rect((Screen.width - backW) * 0.5f, Screen.height / 2f - 40f + 150f, backW, 40f);
+        if (GUI.Button(backRect, "Назад (Esc / Enter)", midStyle))
+        {
+            SaveVolumes();
+            menuIndex = 0;
+            SetState(GameState.Title);
+        }
     }
 
     // Процент громкости (0..100%) из значения 0..1.
@@ -677,6 +749,63 @@ public class GameManager : MonoBehaviour
                 hearts += (i < boss.hp) ? "[#]" : "[ ]"; // [#] целое / [ ] пустое
             GUI.Label(new Rect(12, 96, 600, 30), $"Барон Выдра: {hearts}  ({boss.hp}/{boss.maxHp})", style);
         }
+    }
+
+    // --- Экранные кнопки управления (тач/мышь) ---
+    // Рисуются поверх геймплея ТОЛЬКО в Playing и не на паузе (вызов из OnGUI).
+    // Слева внизу — крестовина ◄ ►; справа внизу — Прыжок, Удар и (в форме
+    // Субмарина) Вверх/Вниз для всплытия/погружения. Все кнопки кликабельны и
+    // мышью (ПК, удобно для теста), и пальцем (тач).
+    //
+    // Важно по таймингу: OnGUI вызывается несколько раз за кадр. GUI.RepeatButton
+    // возвращает true, ПОКА кнопка под курсором/пальцем нажата. Мы не трогаем
+    // здесь edge-детекцию — только «взводим» сырые флаги VirtualInput на каждом
+    // проходе. Раз за кадр VirtualInput.Tick() перенесёт их в состояние и вычислит
+    // JumpPressed/AttackPressed (одно нажатие = одно действие), а удержание
+    // (лево/право/плавание) читается как Held.
+    void DrawTouchOverlay()
+    {
+        // Размеры подбираем от размера экрана, с разумным минимумом «под палец».
+        float d = Mathf.Min(Screen.width, Screen.height);
+        float btn = Mathf.Max(70f, d * 0.16f);  // сторона квадратной кнопки
+        float pad = Mathf.Max(12f, d * 0.03f);   // отступ от краёв/между кнопок
+        float sw = Screen.width;
+        float sh = Screen.height;
+
+        // Полупрозрачный фон кнопок, чтобы не перекрывать геймплей целиком.
+        Color prev = GUI.color;
+        GUI.color = new Color(1f, 1f, 1f, 0.45f);
+
+        // --- Крестовина слева внизу: ◄ (влево) и ► (вправо) ---
+        float leftX = pad;
+        float rowY = sh - pad - btn;
+        if (GUI.RepeatButton(new Rect(leftX, rowY, btn, btn), "◄", padStyle))
+            VirtualInput.SetScreenLeft(true);
+        if (GUI.RepeatButton(new Rect(leftX + btn + pad, rowY, btn, btn), "►", padStyle))
+            VirtualInput.SetScreenRight(true);
+
+        // --- Справа внизу: Удар и Прыжок (прыжок ближе к правому краю) ---
+        float jumpX = sw - pad - btn;
+        float atkX = jumpX - btn - pad;
+        if (GUI.RepeatButton(new Rect(atkX, rowY, btn, btn), "Удар", padStyle))
+            VirtualInput.SetScreenAttack(true);
+        if (GUI.RepeatButton(new Rect(jumpX, rowY, btn, btn), "Прыжок", padStyle))
+            VirtualInput.SetScreenJump(true);
+
+        // --- Форма «Субмарина»: кнопки всплытия/погружения над Прыжком/Ударом ---
+        // Показываем, когда текущая форма — Субмарина (плавание вверх/вниз).
+        // Простое надёжное решение: завязываем на форму, а не на «в воде».
+        var p = Player();
+        if (p != null && p.CurrentForm == BeaverForm.Submarine)
+        {
+            float upY = rowY - btn - pad;      // ряд над ударом/прыжком
+            if (GUI.RepeatButton(new Rect(atkX, upY, btn, btn), "▲", padStyle))
+                VirtualInput.SetScreenUp(true);
+            if (GUI.RepeatButton(new Rect(jumpX, upY, btn, btn), "▼", padStyle))
+                VirtualInput.SetScreenDown(true);
+        }
+
+        GUI.color = prev;
     }
 
     // Текст по центру экрана со смещением по Y.

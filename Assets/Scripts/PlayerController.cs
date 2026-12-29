@@ -113,6 +113,13 @@ public class PlayerController : MonoBehaviour
 
     void Update()
     {
+        // Пересчёт объединённого ввода (клавиатура + экранные кнопки) РОВНО раз
+        // за кадр. Делаем это первым и ДО любого возврата, чтобы edge-детекция
+        // (JumpPressed/AttackPressed) не пропускала кадры и prev-состояния всегда
+        // обновлялись. Экранные кнопки свои флаги взводят в OnGUI (несколько
+        // проходов), а Tick переносит их в стабильное состояние кадра.
+        VirtualInput.Tick(Time.frameCount);
+
         // Вне состояния Playing геймплей стоит (заставка/история/пауза/финал).
         if (GameManager.I != null && GameManager.I.State != GameState.Playing)
         {
@@ -138,8 +145,8 @@ public class PlayerController : MonoBehaviour
             return;
         }
 
-        // Движение по горизонтали
-        float h = Input.GetAxisRaw("Horizontal");
+        // Движение по горизонтали (клавиатура ИЛИ экранные кнопки — через слой ввода)
+        float h = VirtualInput.Horizontal;
         if (Mathf.Abs(h) > 0.01f) facing = h > 0 ? 1 : -1;
         rb.linearVelocity = new Vector2(h * moveSpeed, rb.linearVelocity.y);
 
@@ -155,18 +162,20 @@ public class PlayerController : MonoBehaviour
         if (grounded && rb.linearVelocity.y <= 0.01f)
             jumpsLeft = MaxJumps();
 
-        bool jumpPressed = Input.GetKeyDown(KeyCode.Space) ||
-                           Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.W);
+        // Фронт нажатия прыжка (клавиатура ИЛИ экранная кнопка) — один кадр.
+        bool jumpPressed = VirtualInput.JumpPressed;
 
         // ПЛАВАНИЕ в воде под Субмариной: вместо прыжка — вертикальное управление.
-        // Вверх (W/Пробел/↑) всплываем, вниз (S/↓) погружаемся; иначе медленно
-        // зависаем (гравитация уже понижена в UpdateWater).
+        // Вверх всплываем, вниз погружаемся; иначе медленно зависаем (гравитация
+        // уже понижена в UpdateWater). Up/Down берём из слоя ввода: клавиши
+        // (W/↑/Пробел — вверх; S/↓ — вниз) ИЛИ экранные кнопки ▲/▼.
         if (InWater && CurrentForm == BeaverForm.Submarine)
         {
             float v = 0f;
-            if (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow) || Input.GetKey(KeyCode.Space))
+            // Прыжок-held тоже трактуем как «всплыть» (Space/кнопка Прыжок).
+            if (VirtualInput.Up || VirtualInput.JumpHeld)
                 v = swimSpeed;
-            else if (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow))
+            else if (VirtualInput.Down)
                 v = -swimSpeed;
 
             if (Mathf.Abs(v) > 0.01f)
@@ -186,7 +195,7 @@ public class PlayerController : MonoBehaviour
         //   Светляк — МЕТАНИЕ светошара вперёд по facing (с кулдауном);
         //   Танк    — ДАЛЬНИЙ ВЫСТРЕЛ ядром вперёд по facing (с кулдауном);
         //   прочее  — обычный удар дубиной.
-        if (Input.GetKeyDown(KeyCode.X) || Input.GetKeyDown(KeyCode.LeftControl))
+        if (VirtualInput.AttackPressed)
         {
             switch (CurrentForm)
             {
