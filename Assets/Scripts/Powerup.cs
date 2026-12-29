@@ -31,6 +31,7 @@ public class Powerup : MonoBehaviour
 
     void OnTriggerEnter2D(Collider2D other)
     {
+        if (GameManager.I != null && GameManager.I.State != GameState.Playing) return;
         var player = other.GetComponent<PlayerController>();
         if (player == null) return;
 

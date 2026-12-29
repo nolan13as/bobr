@@ -55,7 +55,9 @@ public static class Fx
             go.transform.localScale = new Vector3(s, s, 1f);
 
             var sr = go.AddComponent<SpriteRenderer>();
-            sr.sprite = SpriteUtil.MakeSprite(color);
+            // Общий белый спрайт + цвет через color — без новой текстуры на частицу.
+            sr.sprite = SpriteUtil.White();
+            sr.color = color;
             sr.sortingOrder = 7;
 
             var p = go.AddComponent<FxParticle>();

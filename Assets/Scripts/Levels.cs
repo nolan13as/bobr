@@ -77,7 +77,7 @@ public static class Levels
             new EnemyData(34f, 3f, 32.8f, 35.2f),   // платформа x=34 (32.5..35.5)
             new EnemyData(3f, -0.5f, 1.8f, 4.2f),   // платформа x=3 (1.5..4.5)
             new EnemyData(13f, 1.6f, 11.8f, 14.2f), // платформа x=13 (11.5..14.5)
-            new EnemyData(38f, -2.2f, 36f, 41f),    // сегмент 3, ближе к финишу
+            new EnemyData(37f, -2.2f, 36f, 39f),    // сегмент 3; patrolMax=39 < финиш x=40 (не на финише)
         };
 
         // Монетки (как было)
@@ -235,7 +235,7 @@ public static class Levels
             new EnemyData(16f, -2.2f, 14.4f, 17.6f), // сегмент 3 (14..18)
             new EnemyData(24f, -2.2f, 22.4f, 25.6f), // сегмент 4 (22..26)
             new EnemyData(20f, 1.6f, 19.2f, 20.8f),  // платформа x=20 (19..21)
-            new EnemyData(40f, -2.2f, 30f, 44f),     // сегмент 5 (29..45)
+            new EnemyData(39f, -2.2f, 30f, 42f),     // сегмент 5 (29..45); patrolMax=42 < финиш x=44
             new EnemyData(37f, 3.2f, 36f, 38f),      // высокая площадка x=37
         };
 
@@ -287,6 +287,7 @@ public static class Levels
         d.sky = new Color(0.40f, 0.62f, 0.90f); // ясное речное небо, голубее
         d.playerX = -6f;
         d.playerY = 0f;
+        d.startForm = BeaverForm.Submarine; // река: без субмарины водоём не пройти
 
         // Земля: берег — большой провал-водоём — дальний берег.
         // Водоём занимает яму между сегментами (вода налита в яму).
@@ -321,7 +322,7 @@ public static class Levels
         {
             new EnemyData(-3f, -2.2f, -7f, 1f),      // левый берег (-8..2)
             new EnemyData(22.5f, -2.2f, 16f, 29f),   // правый берег (15..30)
-            new EnemyData(40f, -2.2f, 33f, 42f),     // финишный берег (32..43)
+            new EnemyData(39f, -2.2f, 33f, 40f),     // финишный берег (32..43); patrolMax=40 < финиш x=42
         };
 
         // Монеты: цепочка ПОД водой (приз за плавание) + немного на берегах.
@@ -361,6 +362,7 @@ public static class Levels
         d.sky = new Color(0.34f, 0.55f, 0.85f); // темнее, глубже по реке
         d.playerX = -6f;
         d.playerY = 0f;
+        d.startForm = BeaverForm.Submarine; // река: два водоёма — субмарина обязательна
 
         // Земля: берег — вода — островок — вода — финишный берег.
         d.grounds = new[]
@@ -391,7 +393,7 @@ public static class Levels
         {
             new EnemyData(-4f, -2.2f, -7f, -1f),    // старт-берег
             new EnemyData(11f, 0f, 9f, 13f),        // островок, на площадке
-            new EnemyData(27f, -2.2f, 22f, 32f),    // финишный берег
+            new EnemyData(27f, -2.2f, 22f, 30f),    // финишный берег; patrolMax=30 < финиш x=32
         };
 
         // Монеты: подводные цепочки в обоих водоёмах + островок.
@@ -431,6 +433,7 @@ public static class Levels
         d.sky = new Color(0.30f, 0.36f, 0.26f); // мутное болотно-зелёное небо
         d.playerX = -6f;
         d.playerY = 0f;
+        d.startForm = BeaverForm.Jumper; // болото: широкие провалы — нужен двойной прыжок
 
         // Земля: старт — узкие опоры через широкие провалы — финишный берег.
         // Провалы шире обычного прыжка по дальности (~4.9), чтобы без двойного
@@ -463,7 +466,7 @@ public static class Levels
         d.enemies = new[]
         {
             new EnemyData(-4f, -2.2f, -7f, -1f),    // старт
-            new EnemyData(30f, -2.2f, 25f, 35f),    // финишный берег
+            new EnemyData(29f, -2.2f, 25f, 33f),    // финишный берег; patrolMax=33 < финиш x=35
         };
 
         // Монеты: над провалами (награда за точный двойной прыжок) + берега.
@@ -500,6 +503,7 @@ public static class Levels
         d.sky = new Color(0.24f, 0.30f, 0.20f); // ещё мрачнее, топкая глушь
         d.playerX = -6f;
         d.playerY = 0f;
+        d.startForm = BeaverForm.Jumper; // болото: цепочка широких провалов — двойной прыжок
 
         // Земля: старт — чередование узких опор и широких ядовитых провалов —
         // ступенчатый подъём — финиш.
@@ -536,7 +540,7 @@ public static class Levels
         {
             new EnemyData(-5f, -2.2f, -7.5f, -2.5f), // старт
             new EnemyData(21f, -2.2f, 19.5f, 22.5f), // опора 3
-            new EnemyData(36f, -2.2f, 31f, 41f),     // финишный берег
+            new EnemyData(35f, -2.2f, 31f, 39f),     // финишный берег; patrolMax=39 < финиш x=41
         };
 
         // Монеты: над провалами и на уступах (награда за прыжки).
@@ -577,6 +581,7 @@ public static class Levels
         d.sky = new Color(0.06f, 0.05f, 0.10f); // почти чёрное небо подземелья
         d.playerX = -6f;
         d.playerY = 0f;
+        d.startForm = BeaverForm.Firefly; // пещеры: светляк (свет + метание) на весь уровень
 
         // Земля: старт — провалы умеренной ширины (<=4) — финишный зал.
         d.grounds = new[]
@@ -605,7 +610,7 @@ public static class Levels
             new EnemyData(-4f, -2.2f, -7f, -1f),     // старт
             new EnemyData(6f, 1.1f, 5f, 7f),         // на полке x=6 (бить снизу светошаром)
             new EnemyData(16f, 1.5f, 15f, 17f),      // на высокой полке x=16
-            new EnemyData(28f, -2.2f, 22f, 34f),     // финишный зал, патруль
+            new EnemyData(27f, -2.2f, 22f, 32f),     // финишный зал, патруль; patrolMax=32 < финиш x=34
             new EnemyData(31f, 1.7f, 30f, 32f),      // на верхней полке
         };
 
@@ -647,6 +652,7 @@ public static class Levels
         d.sky = new Color(0.04f, 0.04f, 0.08f); // ещё темнее, глубже в пещерах
         d.playerX = -6f;
         d.playerY = 0f;
+        d.startForm = BeaverForm.Firefly; // пещеры: светляк на весь уровень
 
         // Земля: чередование опор и провалов (<=4), ступенчатый подъём к финишу.
         d.grounds = new[]
@@ -726,6 +732,7 @@ public static class Levels
         d.sky = new Color(0.10f, 0.07f, 0.12f); // мрачный зал крепости Барона
         d.playerX = -10f;
         d.playerY = 0f;
+        d.startForm = BeaverForm.Tank; // крепость: Танк (броня + ядро) на бой с боссом
 
         // Земля: коридор-подход (−14..−2) + сплошной пол арены (−2..22).
         d.grounds = new[]

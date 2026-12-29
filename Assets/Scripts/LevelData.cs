@@ -169,6 +169,12 @@ public class LevelData
     public float playerX;
     public float playerY;
 
+    // Стартовая форма бобра на уровне (по умолчанию Normal). Нужна для уровней,
+    // где без формы-перемещения уровень не пройти (болото — Прыгун, река —
+    // Субмарина и т.п.). GameBootstrap выдаёт её игроку при построении, а
+    // PlayerController держит её как «форму уровня» и возвращает при респауне.
+    public BeaverForm startForm = BeaverForm.Normal;
+
     public GroundData[] grounds = new GroundData[0];
     public PlatformData[] platforms = new PlatformData[0];
     public EnemyData[] enemies = new EnemyData[0];

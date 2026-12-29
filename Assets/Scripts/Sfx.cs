@@ -91,6 +91,10 @@ public static class Sfx
     static AudioClip MakeTone(string name, float freq, float duration, float volume, bool square)
     {
         int samples = Mathf.Max(1, (int)(SampleRate * duration));
+        // Короткий attack в начале (несколько мс), чтобы амплитуда нарастала
+        // с нуля и клип не «щёлкал» на старте. ~3 мс, но не длиннее четверти клипа.
+        int attack = Mathf.Min((int)(SampleRate * 0.003f), samples / 4);
+        if (attack < 1) attack = 1;
         var data = new float[samples];
         for (int i = 0; i < samples; i++)
         {
@@ -99,6 +103,8 @@ public static class Sfx
             float v = square ? (phase >= 0f ? 1f : -1f) : phase;
             // линейное затухание до нуля к концу клипа
             float env = 1f - ((float)i / samples);
+            // короткий фронт нарастания в начале (убирает щелчок на старте)
+            if (i < attack) env *= (float)i / attack;
             data[i] = v * env * volume;
         }
         var clip = AudioClip.Create(name, samples, 1, SampleRate, false);

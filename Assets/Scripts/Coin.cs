@@ -12,6 +12,7 @@ public class Coin : MonoBehaviour
 
     void OnTriggerEnter2D(Collider2D other)
     {
+        if (GameManager.I != null && GameManager.I.State != GameState.Playing) return;
         if (other.GetComponent<PlayerController>() != null)
         {
             if (GameManager.I != null) GameManager.I.AddCoin();

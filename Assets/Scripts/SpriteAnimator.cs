@@ -31,10 +31,15 @@ public class SpriteAnimator : MonoBehaviour
     {
         if (newFrames == null || newFrames.Length == 0) return;
 
-        // Уже играем эту анимацию — ничего не делаем.
-        if (key == currentKey && !finished) return;
+        // Повторный запрос той же ЗАЦИКЛЕННОЙ анимации — ничего не делаем.
+        // Для НЕзацикленной (удар) повторный вызов перезапускает её с кадра 0
+        // (частые клики не «залипают» на последнем кадре), но при этом НЕ теряем
+        // ранее сохранённую зацикленную анимацию для возврата.
+        if (key == currentKey && newLoop && !finished) return;
 
         // Запоминаем предыдущую зацикленную анимацию, чтобы вернуться после удара.
+        // Перезапуск незацикленной поверх незацикленной (attack→attack) prevKey
+        // НЕ перетирает (условие loop==true), так что возврат сохраняется.
         if (newLoop == false && loop && currentKey != null)
         {
             prevKey = currentKey;

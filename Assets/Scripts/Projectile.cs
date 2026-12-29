@@ -40,11 +40,22 @@ public class Projectile : MonoBehaviour
         go.transform.localScale = new Vector3(size, size, 1f);
 
         var sr = go.AddComponent<SpriteRenderer>();
-        sr.sprite = SpriteUtil.MakeSprite(color);
+        // Общий белый спрайт + цвет через color (без новой текстуры на снаряд).
+        sr.sprite = SpriteUtil.White();
+        sr.color = color;
         sr.sortingOrder = 6; // поверх игрока/врагов, чтобы снаряд был виден
 
         var c = go.AddComponent<BoxCollider2D>();
         c.isTrigger = true;
+
+        // Кинематический Rigidbody2D нужен, чтобы триггер-события срабатывали
+        // против ТРИГГЕРНЫХ врагов/босса (у которых своего RB нет): в 2D-физике
+        // хотя бы у одного из участников контакта должен быть Rigidbody2D.
+        // Kinematic + gravityScale=0 — снаряд не падает и не толкается физикой,
+        // движение по-прежнему идёт вручную через transform в Update.
+        var prb = go.AddComponent<Rigidbody2D>();
+        prb.bodyType = RigidbodyType2D.Kinematic;
+        prb.gravityScale = 0f;
 
         var p = go.AddComponent<Projectile>();
         p.team = team;

@@ -69,6 +69,12 @@ public class PlayerController : MonoBehaviour
     int jumpsLeft; // осталось прыжков до касания земли
 
     // --- Каркас форм ---
+    // «Форма уровня» — обязательная форма-перемещение (Субмарина/Прыгун/Светляк/
+    // Танк), выданная на старте уровня. Не истекает по таймеру и возвращается при
+    // НЕсмертельном респауне, чтобы потеря жизни не снимала нужную для прохождения
+    // форму. Normal означает «обычный уровень без форсированной формы».
+    public BeaverForm LevelForm { get; private set; } = BeaverForm.Normal;
+
     // Текущая форма и остаток её таймера доступны снаружи (HUD читает это).
     public BeaverForm CurrentForm { get; private set; } = BeaverForm.Normal;
     // Остаток таймера текущей формы в секундах (0 для Normal — бессрочно).
@@ -221,6 +227,11 @@ public class PlayerController : MonoBehaviour
         // Normal — бессрочная форма, таймер не идёт.
         if (CurrentForm == BeaverForm.Normal) return;
 
+        // FormTimeLeft == 0 трактуется как «бессрочная на уровень» (формы-
+        // перемещения): таймер не идёт и форма не истекает. Только у временных
+        // форм (Таран) FormTimeLeft > 0 — вот их и отсчитываем.
+        if (FormTimeLeft <= 0f) return;
+
         FormTimeLeft -= Time.deltaTime;
         if (FormTimeLeft <= 0f)
         {
@@ -274,8 +285,18 @@ public class PlayerController : MonoBehaviour
 
     // --- Каркас форм: выдача/смена формы и визуал ---
 
+    // Задать «форму уровня» (обязательную форму-перемещение уровня) и сразу
+    // выдать её бобру. Вызывается из GameBootstrap при построении игрока, если
+    // у уровня startForm != Normal. Хранится отдельно, чтобы вернуть при респауне.
+    public void SetLevelForm(BeaverForm form)
+    {
+        LevelForm = form;
+        SetForm(form);
+    }
+
     // Публичный вход: выдать бобру форму (вызывается из пикапа Powerup).
-    // Normal сбрасывает таймер; временные формы заводят таймер действия.
+    // Формы-перемещения (Субмарина/Прыгун/Светляк/Танк) — БЕССРОЧНЫ на уровень
+    // (FormTimeLeft=0, как у Normal). Только Таран временный (боевой бонус).
     public void SetForm(BeaverForm form)
     {
         // При любой смене формы прерываем текущий рывок, чтобы не залипла скорость.
@@ -286,27 +307,20 @@ public class PlayerController : MonoBehaviour
         BeaverForm prev = CurrentForm;
         CurrentForm = form;
 
-        // Длительность формы (Normal — бессрочно; остальные — свой таймер).
+        // Длительность формы: Таран — временный (боевой бонус), остальные
+        // (Normal + формы-перемещения) — бессрочны (FormTimeLeft=0).
         switch (form)
         {
             case BeaverForm.Taran:
                 FormTimeLeft = taranDuration;
                 break;
             case BeaverForm.Submarine:
-                FormTimeLeft = submarineDuration;
-                break;
             case BeaverForm.Jumper:
-                FormTimeLeft = jumperDuration;
-                break;
             case BeaverForm.Firefly:
-                FormTimeLeft = fireflyDuration;
-                break;
             case BeaverForm.Tank:
-                FormTimeLeft = tankDuration;
-                break;
             case BeaverForm.Normal:
             default:
-                FormTimeLeft = 0f;
+                FormTimeLeft = 0f; // бессрочно на уровень
                 break;
         }
 
@@ -511,7 +525,9 @@ public class PlayerController : MonoBehaviour
         club.transform.position = center;
         club.transform.localScale = new Vector3(0.7f, 0.25f, 1f);
         var sr = club.AddComponent<SpriteRenderer>();
-        sr.sprite = SpriteUtil.MakeSprite(new Color(0.5f, 0.35f, 0.15f));
+        // Вспышка удара — общий белый спрайт + цвет через color (без новой текстуры).
+        sr.sprite = SpriteUtil.White();
+        sr.color = new Color(0.5f, 0.35f, 0.15f);
         sr.sortingOrder = 5;
         Destroy(club, 0.12f);
 
@@ -568,8 +584,11 @@ public class PlayerController : MonoBehaviour
         var boss = bossDash;
         if (boss != null)
         {
+            // Стомп по боссу засчитываем надёжнее: бобёр падает (vy<0.1) и его
+            // НИЗ находится выше центра босса. Крупный босс (2x2) — такой допуск
+            // уверенно ловит прыжок на голову и не превращает его в смерть.
             bool stompBoss = rb.linearVelocity.y < 0.1f &&
-                             transform.position.y > other.bounds.max.y - 0.35f;
+                             col.bounds.min.y > other.bounds.center.y;
             if (stompBoss)
             {
                 // Прыжок на голову босса — урон и отскок.
@@ -661,6 +680,11 @@ public class PlayerController : MonoBehaviour
         if (GameManager.I != null && GameManager.I.Death()) return;
         transform.position = startPos;
         rb.linearVelocity = Vector2.zero;
+
+        // Респаун на уровне с обязательной формой-перемещением: возвращаем её,
+        // иначе без неё (напр. без Субмарины/Прыгуна) уровень не пройти.
+        if (LevelForm != BeaverForm.Normal)
+            SetForm(LevelForm);
     }
 
     void OnDrawGizmosSelected()

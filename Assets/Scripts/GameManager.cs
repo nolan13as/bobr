@@ -129,7 +129,9 @@ public class GameManager : MonoBehaviour
         sfxVol   = Mathf.Clamp01(sfxVol);
 
         progressLevel = PlayerPrefs.GetInt(KeyProgress, 1);
-        progressLevel = Mathf.Clamp(progressLevel, 1, levelCount);
+        // Разрешаем значение до levelCount+1 — признак «игра пройдена» (победа
+        // на последнем уровне). Обычные уровни: 1..levelCount.
+        progressLevel = Mathf.Clamp(progressLevel, 1, levelCount + 1);
     }
 
     // Применить текущие значения громкости к музыке и звукам (null-safe внутри).
@@ -140,9 +142,10 @@ public class GameManager : MonoBehaviour
     }
 
     // Запомнить прогресс (макс. открытый уровень) и сохранить.
+    // Допускаем значение до levelCount+1 — это «игра пройдена» (после Victory).
     void SaveProgress(int level)
     {
-        int clamped = Mathf.Clamp(level, 1, levelCount);
+        int clamped = Mathf.Clamp(level, 1, levelCount + 1);
         if (clamped > progressLevel) progressLevel = clamped;
         PlayerPrefs.SetInt(KeyProgress, progressLevel);
         PlayerPrefs.Save();
@@ -240,6 +243,14 @@ public class GameManager : MonoBehaviour
     // карточку биома этого уровня через штатный механизм BiomeIntro.
     void ContinueGame()
     {
+        // Игра уже пройдена (прогресс > levelCount) — «Продолжить» не ведёт на
+        // босса, а показывает титры (как после победы), затем — в начало.
+        if (progressLevel > levelCount)
+        {
+            SetState(GameState.Credits);
+            return;
+        }
+
         lives = 3;
         coins = 0;
         currentLevel = Mathf.Clamp(progressLevel, 1, levelCount);
@@ -309,8 +320,9 @@ public class GameManager : MonoBehaviour
         }
         else
         {
-            // Пройден последний уровень — держим прогресс на максимуме.
-            SaveProgress(levelCount);
+            // Пройден последний уровень — помечаем игру пройденной (levelCount+1),
+            // чтобы «Продолжить» потом вело не на босса, а в начало/титры.
+            SaveProgress(levelCount + 1);
             SetState(GameState.Victory);
         }
     }
@@ -572,7 +584,7 @@ public class GameManager : MonoBehaviour
             CenterShadow(text, midStyle, midShadow, startDy + i * rowH);
         }
 
-        CenterShadow("↑/↓ — выбор, Enter — подтвердить", style, midShadow,
+        CenterShadow("Вверх/Вниз (W/S) — выбор, Enter — подтвердить", style, midShadow,
             startDy + items.Length * rowH + 20f);
 
         // Версия релиза мелким шрифтом в правом нижнем углу.
@@ -594,7 +606,7 @@ public class GameManager : MonoBehaviour
             "Звуки:  " + VolBar(sfxVol) + "  " + Pct(sfxVol);
         CenterShadow(sfxText, midStyle, midShadow, 10);
 
-        CenterShadow("↑/↓ — выбор шкалы, ←/→ — громкость", style, midShadow, 80);
+        CenterShadow("Вверх/Вниз — выбор шкалы, Влево/Вправо (-/+) — громкость", style, midShadow, 80);
         CenterShadow("Esc / Enter — назад", style, midShadow, 110);
     }
 
@@ -645,8 +657,12 @@ public class GameManager : MonoBehaviour
         string formText;
         if (p == null || p.CurrentForm == BeaverForm.Normal)
             formText = "Форма: обычная";
-        else
+        else if (p.FormTimeLeft > 0f)
+            // Временная форма (Таран) — показываем остаток таймера.
             formText = $"Форма: {FormName(p.CurrentForm)} ({Mathf.Max(0, Mathf.FloorToInt(p.FormTimeLeft))}с)";
+        else
+            // Бессрочная форма уровня (Субмарина/Прыгун/Светляк/Танк) — без таймера.
+            formText = $"Форма: {FormName(p.CurrentForm)}";
         GUI.Label(new Rect(12, 36, 600, 30), formText, style);
 
         GUI.Label(new Rect(12, 64, 600, 30), "Esc / P — пауза", style);
@@ -655,10 +671,11 @@ public class GameManager : MonoBehaviour
         var boss = FindAnyObjectByType<Boss>();
         if (boss != null && boss.hp > 0)
         {
+            // ASCII-«сердечки», чтобы гарантированно рисовались дефолтным шрифтом.
             string hearts = "";
             for (int i = 0; i < boss.maxHp; i++)
-                hearts += (i < boss.hp) ? "♥" : "♡"; // ♥ полное / ♡ пустое
-            GUI.Label(new Rect(12, 96, 600, 30), $"Барон Выдра: {hearts}", style);
+                hearts += (i < boss.hp) ? "[#]" : "[ ]"; // [#] целое / [ ] пустое
+            GUI.Label(new Rect(12, 96, 600, 30), $"Барон Выдра: {hearts}  ({boss.hp}/{boss.maxHp})", style);
         }
     }
 

@@ -311,9 +311,11 @@ public static class Music
             }
 
             // Огибающая: линейный attack в начале и decay в конце ноты.
+            // Decay считаем от ПОСЛЕДНЕГО сэмпла (count-1), чтобы амплитуда
+            // доходила ровно до 0 на конце ноты и не щёлкало на стыках/петле.
             float env = 1f;
             if (i < fade) env = (float)i / fade;
-            else if (i > count - fade) env = (float)(count - i) / fade;
+            else if (i >= count - fade) env = (float)(count - 1 - i) / fade;
             if (env < 0f) env = 0f;
 
             buffer[idx] += wave * amp * env;

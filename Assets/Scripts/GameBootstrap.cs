@@ -56,7 +56,13 @@ public class GameBootstrap : MonoBehaviour
             // Камера едет за новым игроком.
             var follow = Camera.main.GetComponent<CameraFollow>();
             if (follow == null) follow = Camera.main.gameObject.AddComponent<CameraFollow>();
-            if (player != null) follow.target = player.transform;
+            if (player != null)
+            {
+                follow.target = player.transform;
+                // Мгновенно ставим камеру на нового игрока, чтобы она не ехала
+                // плавно через всю карту от позиции прошлого уровня.
+                follow.SnapToTarget();
+            }
         }
         catch (System.Exception e)
         {
@@ -130,6 +136,14 @@ public class GameBootstrap : MonoBehaviour
 
         // Игрок (стартовая позиция из данных)
         player = CreatePlayer(data.playerX, data.playerY);
+
+        // Обязательная форма уровня (река=Субмарина, болото=Прыгун и т.п.):
+        // выдаём сразу после создания игрока, чтобы уровень был проходим.
+        if (data.startForm != BeaverForm.Normal && player != null)
+        {
+            var pc = player.GetComponent<PlayerController>();
+            if (pc != null) pc.SetLevelForm(data.startForm);
+        }
     }
 
     // --- строители ---
